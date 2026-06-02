@@ -83,8 +83,8 @@
     radial-gradient(ellipse 70% 50% at 80% 80%, oklch(0.78 0.18 200 / 0.22), transparent 60%),
     radial-gradient(ellipse 60% 40% at 50% 50%, oklch(0.72 0.24 350 / 0.12), transparent 70%);
 
-  --shadow-glow-cyan: 0 0 30px oklch(0.78 0.18 200 / 0.45), 0 0 80px oklch(0.78 0.18 200 / 0.2);
-  --shadow-glow-purple: 0 0 30px oklch(0.65 0.25 305 / 0.45), 0 0 80px oklch(0.65 0.25 305 / 0.2);
+  --shadow-glow-cyan: 0 0 14px oklch(0.78 0.18 200 / 0.18);
+  --shadow-glow-purple: 0 0 14px oklch(0.65 0.25 305 / 0.18);
   --shadow-soft: 0 8px 32px oklch(0 0 0 / 0.4);
 }
 
