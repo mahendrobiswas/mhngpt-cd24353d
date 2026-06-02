@@ -90,7 +90,7 @@ export function PromptDock({
                 disabled={!canSend}
                 className={`flex h-10 w-10 items-center justify-center rounded-2xl transition ${
                   canSend
-                    ? "bg-neon-gradient text-primary-foreground shadow-[0_8px_24px_oklch(0.78_0.18_200/0.45)]"
+                    ? "bg-neon-gradient text-primary-foreground"
                     : "bg-white/5 text-muted-foreground/60"
                 }`}
                 title="Send"
