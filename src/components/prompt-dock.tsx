@@ -43,8 +43,7 @@ export function PromptDock({
   return (
     <div className="pointer-events-none sticky bottom-0 z-20 px-4 pb-4 pt-2">
       <div className="pointer-events-auto mx-auto w-full max-w-3xl">
-        <div className="ring-glow relative rounded-3xl glass-strong p-2 shadow-[0_18px_60px_oklch(0_0_0/0.45)] transition">
-          <div className="absolute -inset-px rounded-3xl bg-neon-gradient opacity-20 blur-md -z-10" />
+        <div className="ring-glow relative rounded-3xl glass-strong p-2 shadow-[0_8px_30px_oklch(0_0_0/0.35)] transition">
           <div className="flex items-end gap-2">
             <button
               type="button"
