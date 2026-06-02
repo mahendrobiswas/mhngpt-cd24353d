@@ -22,7 +22,7 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
           isUser
             ? "bg-white/5 text-foreground"
-            : "bg-neon-gradient text-primary-foreground glow-cyan"
+            : "bg-neon-gradient text-primary-foreground"
         }`}
       >
         {isUser ? <User className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
@@ -37,7 +37,7 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
           {isUser ? (userName ?? "You") : "MHN GPT"}
         </span>
         {isUser ? (
-          <div className="rounded-2xl rounded-tr-sm bg-neon-gradient px-4 py-2.5 text-sm text-primary-foreground shadow-[0_8px_30px_oklch(0.78_0.18_200/0.25)]">
+          <div className="rounded-2xl rounded-tr-sm bg-primary/90 px-4 py-2.5 text-sm text-primary-foreground">
             <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
           </div>
         ) : (
