@@ -1,11 +1,12 @@
 // ============================================================================
 // MHN GPT — API Configuration
 // ----------------------------------------------------------------------------
-// Swap API_BASE_URL with your public URL (ngrok / VPS / domain) when ready.
-// The endpoint is expected to accept GET /ai?prompt=<text> and return text.
+// Calls the in-app server route /api/ai which proxies to Groq (llama-3.3-70b).
+// To use an external Flask backend instead, set API_BASE_URL to its origin
+// (e.g. "https://your-ngrok.ngrok.io") — it must expose GET /ai?prompt=...
 // ============================================================================
 
-export const API_BASE_URL = "http://10.249.248.203:5000";
+export const API_BASE_URL = "";
 
 export const buildAiUrl = (prompt: string) =>
   `${API_BASE_URL}/ai?prompt=${encodeURIComponent(prompt)}`;
