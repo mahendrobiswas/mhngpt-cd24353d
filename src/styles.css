@@ -160,20 +160,12 @@
 
   .ring-glow:focus-within {
     box-shadow:
-      0 0 0 1px oklch(0.78 0.18 200 / 0.6),
-      0 0 24px oklch(0.78 0.18 200 / 0.35);
+      0 0 0 1px oklch(0.78 0.18 200 / 0.35);
   }
-
-  @keyframes float-orb {
-    0%, 100% { transform: translate(0, 0) scale(1); }
-    33% { transform: translate(30px, -40px) scale(1.1); }
-    66% { transform: translate(-25px, 30px) scale(0.95); }
-  }
-  .animate-float-orb { animation: float-orb 18s ease-in-out infinite; }
 
   @keyframes pulse-glow {
-    0%, 100% { opacity: 0.85; filter: drop-shadow(0 0 12px oklch(0.78 0.18 200 / 0.7)); }
-    50% { opacity: 1; filter: drop-shadow(0 0 28px oklch(0.65 0.25 305 / 0.8)); }
+    0%, 100% { opacity: 0.9; filter: drop-shadow(0 0 6px oklch(0.78 0.18 200 / 0.35)); }
+    50% { opacity: 1; filter: drop-shadow(0 0 12px oklch(0.65 0.25 305 / 0.4)); }
   }
   .animate-pulse-glow { animation: pulse-glow 2.4s ease-in-out infinite; }
 
