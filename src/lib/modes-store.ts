@@ -9,6 +9,8 @@ export interface Mode {
   is_pro: boolean;
   order: number;
   active: boolean;
+  description?: string | null;
+  placeholder?: string | null;
 }
 
 const ACTIVE_MODE_KEY = "mhn-gpt::active-mode";
