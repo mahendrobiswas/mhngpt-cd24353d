@@ -1,60 +1,42 @@
 import { motion } from "framer-motion";
+import logoAsset from "@/assets/team-mhn-logo.png.asset.json";
 
 interface MhnLogoProps {
   size?: number;
   animated?: boolean;
+  ring?: boolean;
 }
 
-export function MhnLogo({ size = 56, animated = false }: MhnLogoProps) {
+export function MhnLogo({ size = 56, animated = false, ring = true }: MhnLogoProps) {
   const inner = (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
+    <div
+      className="relative shrink-0"
+      style={{ width: size, height: size }}
     >
-      <defs>
-        <linearGradient id="mhn-grad" x1="0" y1="0" x2="64" y2="64">
-          <stop offset="0%" stopColor="oklch(0.82 0.18 200)" />
-          <stop offset="100%" stopColor="oklch(0.65 0.25 305)" />
-        </linearGradient>
-        <filter id="mhn-glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="2.5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <circle
-        cx="32"
-        cy="32"
-        r="28"
-        stroke="url(#mhn-grad)"
-        strokeWidth="1.5"
-        opacity="0.4"
+      {ring && (
+        <div
+          className="absolute inset-0 rounded-full"
+          style={{
+            background: "var(--gradient-neon)",
+            padding: Math.max(1, Math.round(size * 0.03)),
+          }}
+        >
+          <div className="h-full w-full rounded-full bg-background" />
+        </div>
+      )}
+      <img
+        src={logoAsset.url}
+        alt="MHN GPT"
+        width={size}
+        height={size}
+        className="absolute inset-0 h-full w-full rounded-full object-cover"
+        style={{
+          padding: ring ? Math.max(1, Math.round(size * 0.03)) : 0,
+          filter: "drop-shadow(0 0 12px oklch(0.78 0.18 200 / 0.25))",
+        }}
+        draggable={false}
       />
-      <circle
-        cx="32"
-        cy="32"
-        r="22"
-        stroke="url(#mhn-grad)"
-        strokeWidth="1"
-        opacity="0.25"
-      />
-      <g filter="url(#mhn-glow)">
-        <path
-          d="M18 44 V22 L26 36 L32 28 L38 36 L46 22 V44"
-          stroke="url(#mhn-grad)"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <circle cx="32" cy="32" r="2.2" fill="url(#mhn-grad)" />
-      </g>
-    </svg>
+    </div>
   );
 
   if (!animated) return inner;

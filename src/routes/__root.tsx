@@ -76,8 +76,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "theme-color", content: "#0a0a14" },
-      { title: "MHN GPT" },
-      { name: "description", content: "MHN GPT — a premium, futuristic AI chat experience." },
+      { title: "MHN GPT — Powered by MAHENDRO AI" },
+      { name: "description", content: "MHN GPT — Powered by MAHENDRO AI. A premium AI chat experience by Team MHN." },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
