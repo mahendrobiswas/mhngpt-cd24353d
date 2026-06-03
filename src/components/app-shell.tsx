@@ -80,7 +80,7 @@ export function AppShell({ threadId }: AppShellProps) {
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-40">
           <div className="absolute inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-72">
+          <div className="absolute inset-y-0 left-0 w-72 [&>aside]:!flex">
             <Sidebar
               threads={threads}
               modes={modes}
