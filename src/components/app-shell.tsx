@@ -49,7 +49,7 @@ export function AppShell({ threadId }: AppShellProps) {
       setShowLogin("This is a PRO mode. Sign in to unlock.");
       return;
     }
-    if (m.is_pro && !profile.is_pro) {
+    if (m.is_pro && profile && !profile.is_pro) {
       setShowPro(true);
       return;
     }
