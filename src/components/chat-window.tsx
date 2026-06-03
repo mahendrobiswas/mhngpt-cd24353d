@@ -10,11 +10,11 @@ import { FREE_LIMIT, getFreeCount, incFreeCount } from "@/lib/free-limit";
 import { sendMessage } from "@/lib/ai.functions";
 import { MessageBubble } from "./message-bubble";
 import { PromptDock } from "./prompt-dock";
-import { SuggestedPrompts } from "./suggested-prompts";
 import { TypingIndicator } from "./typing-indicator";
 import { LoginModal } from "./login-modal";
 import { GetProModal } from "./get-pro-modal";
 import { AnnouncementBanner } from "./announcement-banner";
+import { ModeWelcome } from "./mode-welcome";
 
 interface ChatWindowProps {
   threadId: string | null;
@@ -135,9 +135,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         {isEmpty && !isLoading ? (
-          <div className="flex min-h-full items-center justify-center">
-            <SuggestedPrompts userName={profile?.name ?? userName} onPick={(p) => send(p)} />
-          </div>
+          <ModeWelcome mode={activeMode} userName={profile?.name ?? userName} onPick={(p) => send(p)} />
         ) : (
           <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
             <AnimatePresence initial={false}>
@@ -163,6 +161,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         onSubmit={(img) => send(undefined, img)}
         onStop={stop}
         isStreaming={isLoading}
+        placeholder={activeMode?.placeholder ?? undefined}
       />
 
       <LoginModal open={!!showLogin} onClose={() => setShowLogin(null)} reason={showLogin ?? undefined} />

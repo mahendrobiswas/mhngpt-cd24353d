@@ -9,6 +9,7 @@ interface PromptDockProps {
   onStop?: () => void;
   isStreaming?: boolean;
   disabled?: boolean;
+  placeholder?: string;
 }
 
 export function PromptDock({
@@ -18,6 +19,7 @@ export function PromptDock({
   onStop,
   isStreaming,
   disabled,
+  placeholder,
 }: PromptDockProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -138,7 +140,7 @@ export function PromptDock({
                 }
               }}
               rows={1}
-              placeholder={listening ? "শুনছি… কথা বলুন" : "Message MHN GPT…"}
+              placeholder={listening ? "শুনছি… কথা বলুন" : (placeholder ?? "Message MHN GPT…")}
               className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[0.95rem] text-foreground placeholder:text-muted-foreground/60 outline-none"
             />
             {speechSupported && (
