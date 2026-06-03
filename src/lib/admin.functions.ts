@@ -32,26 +32,31 @@ export const adminGetStats = createServerFn({ method: "POST" })
     const dayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
     const weekAgo = new Date(Date.now() - 7 * 24 * 3600_000).toISOString();
 
-    const [usersCnt, chatsCnt, msgsToday, msgsWeek, msgsAll, activeToday, modeUsage] = await Promise.all([
+    const [usersCnt, chatsCnt, msgsToday, msgsWeek, msgsAll, activeToday, modeChats, modesList] = await Promise.all([
       supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }),
       supabaseAdmin.from("chats").select("*", { count: "exact", head: true }),
       supabaseAdmin.from("messages").select("*", { count: "exact", head: true }).gte("created_at", dayAgo),
       supabaseAdmin.from("messages").select("*", { count: "exact", head: true }).gte("created_at", weekAgo),
       supabaseAdmin.from("messages").select("*", { count: "exact", head: true }),
       supabaseAdmin.from("chats").select("user_id").gte("updated_at", dayAgo),
-      supabaseAdmin.from("chats").select("mode_id, modes(name, emoji)").not("mode_id", "is", null).limit(2000),
+      supabaseAdmin.from("chats").select("mode_id").not("mode_id", "is", null).limit(5000),
+      supabaseAdmin.from("modes").select("id,name,emoji"),
     ]);
 
     const uniqueActive = new Set((activeToday.data ?? []).map((r) => r.user_id)).size;
-    const modeCounts = new Map<string, { name: string; emoji: string; count: number }>();
-    for (const row of (modeUsage.data ?? []) as Array<{ mode_id: string; modes: { name: string; emoji: string } | null }>) {
-      if (!row.modes) continue;
-      const key = row.mode_id;
-      const prev = modeCounts.get(key);
-      if (prev) prev.count++;
-      else modeCounts.set(key, { name: row.modes.name, emoji: row.modes.emoji, count: 1 });
+    const modeMeta = new Map((modesList.data ?? []).map((m) => [m.id, m]));
+    const counts = new Map<string, number>();
+    for (const row of (modeChats.data ?? []) as Array<{ mode_id: string }>) {
+      counts.set(row.mode_id, (counts.get(row.mode_id) ?? 0) + 1);
     }
-    const topModes = Array.from(modeCounts.values()).sort((a, b) => b.count - a.count).slice(0, 5);
+    const topModes = Array.from(counts.entries())
+      .map(([id, count]) => {
+        const m = modeMeta.get(id);
+        return m ? { name: m.name, emoji: m.emoji, count } : null;
+      })
+      .filter((x): x is { name: string; emoji: string; count: number } => !!x)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
 
     return {
       users: usersCnt.count ?? 0,
