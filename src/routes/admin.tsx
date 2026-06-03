@@ -530,3 +530,204 @@ function SettingsTab() {
     </div>
   );
 }
+
+// ---------- Grant PRO duration modal ----------
+type Duration = "7d" | "1m" | "3m" | "6m" | "1y" | "lifetime" | "custom";
+const DURATION_OPTIONS: { id: Duration; label: string }[] = [
+  { id: "7d", label: "7 days" },
+  { id: "1m", label: "1 month" },
+  { id: "3m", label: "3 months" },
+  { id: "6m", label: "6 months" },
+  { id: "1y", label: "1 year" },
+  { id: "lifetime", label: "Lifetime" },
+  { id: "custom", label: "Custom date" },
+];
+
+function GrantProModal({ targetLabel, onClose, onConfirm }: {
+  targetLabel: string;
+  onClose: () => void;
+  onConfirm: (duration: Duration, customDate?: string) => Promise<void> | void;
+}) {
+  const [duration, setDuration] = useState<Duration>("1m");
+  const [customDate, setCustomDate] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div className="glass-strong w-full max-w-md rounded-2xl p-6 space-y-4">
+        <div>
+          <h3 className="font-bold flex items-center gap-2"><Diamond className="h-4 w-4 text-amber-300" /> Activate PRO</h3>
+          <p className="text-xs text-muted-foreground mt-1 truncate">For {targetLabel}</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {DURATION_OPTIONS.map((d) => (
+            <button key={d.id} onClick={() => setDuration(d.id)}
+              className={`rounded-xl px-3 py-2 text-sm font-semibold ${duration === d.id ? "bg-amber-400 text-black" : "glass text-muted-foreground hover:text-foreground"}`}>
+              {d.label}
+            </button>
+          ))}
+        </div>
+        {duration === "custom" && (
+          <input type="datetime-local" value={customDate} onChange={(e) => setCustomDate(e.target.value)}
+            className="w-full glass rounded-lg px-3 py-2 text-sm" />
+        )}
+        <div className="flex gap-2 justify-end">
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-muted-foreground">Cancel</button>
+          <button disabled={busy || (duration === "custom" && !customDate)}
+            onClick={async () => { setBusy(true); try { await onConfirm(duration, duration === "custom" ? new Date(customDate).toISOString() : undefined); } finally { setBusy(false); } }}
+            className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-400 to-amber-600 text-black font-bold disabled:opacity-60">
+            Activate PRO
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- PRO Requests Tab ----------
+type ProReq = { id: string; user_id: string; name: string; phone: string; email: string; message: string | null; status: "pending" | "approved" | "rejected"; admin_note: string | null; created_at: string };
+type ReqFilter = "all" | "pending" | "approved" | "rejected";
+
+function ProRequestsTab({ onChanged }: { onChanged?: () => void }) {
+  const list = useServerFn(adminListProRequests);
+  const approve = useServerFn(adminApproveProRequest);
+  const reject = useServerFn(adminRejectProRequest);
+  const del = useServerFn(adminDeleteProRequest);
+  const [items, setItems] = useState<ProReq[]>([]);
+  const [filter, setFilter] = useState<ReqFilter>("pending");
+  const [approveFor, setApproveFor] = useState<ProReq | null>(null);
+  const reload = () => list().then((r) => setItems(r.requests as ProReq[])).catch((e) => toast.error((e as Error).message));
+  useEffect(() => { reload(); }, []);
+
+  const filtered = items.filter((r) => filter === "all" || r.status === filter);
+  const onReject = async (r: ProReq) => {
+    const reason = prompt("Reject reason (optional)") ?? undefined;
+    try { await reject({ data: { requestId: r.id, reason } }); toast.success("Rejected"); reload(); onChanged?.(); }
+    catch (e) { toast.error((e as Error).message); }
+  };
+  const onDelete = async (r: ProReq) => {
+    if (!confirm("Delete this request?")) return;
+    try { await del({ data: { requestId: r.id } }); toast.success("Deleted"); reload(); onChanged?.(); }
+    catch (e) { toast.error((e as Error).message); }
+  };
+
+  const badge = (s: ProReq["status"]) =>
+    s === "pending" ? "bg-amber-400/20 text-amber-300"
+      : s === "approved" ? "bg-emerald-400/20 text-emerald-300"
+      : "bg-rose-400/20 text-rose-300";
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-1">
+        {(["all", "pending", "approved", "rejected"] as ReqFilter[]).map((f) => (
+          <button key={f} onClick={() => setFilter(f)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase ${filter === f ? "bg-neon-gradient text-primary-foreground" : "glass text-muted-foreground hover:text-foreground"}`}>{f}</button>
+        ))}
+        <span className="text-xs text-muted-foreground ml-auto self-center">{filtered.length} request{filtered.length === 1 ? "" : "s"}</span>
+      </div>
+
+      <div className="space-y-2">
+        {filtered.map((r) => (
+          <div key={r.id} className="glass-strong rounded-xl p-4 space-y-2">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-bold">{r.name}</p>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${badge(r.status)}`}>{r.status}</span>
+                </div>
+                <p className="text-xs text-muted-foreground">{r.email} · {r.phone}</p>
+                <p className="text-[10px] text-muted-foreground/60 mt-0.5">{new Date(r.created_at).toLocaleString()}</p>
+              </div>
+              <div className="flex gap-1 whitespace-nowrap">
+                {r.status === "pending" && (
+                  <>
+                    <button onClick={() => setApproveFor(r)} className="rounded-lg bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-400/30">✅ Approve</button>
+                    <button onClick={() => onReject(r)} className="rounded-lg bg-rose-400/20 px-2.5 py-1 text-[11px] font-bold text-rose-300 hover:bg-rose-400/30">❌ Reject</button>
+                  </>
+                )}
+                <button onClick={() => onDelete(r)} className="rounded-lg p-1.5 text-destructive hover:bg-destructive/20"><Trash2 className="h-3.5 w-3.5" /></button>
+              </div>
+            </div>
+            {r.message && <p className="text-sm text-muted-foreground bg-white/5 rounded-lg p-2">{r.message}</p>}
+            {r.admin_note && <p className="text-[11px] text-rose-300/80">Admin note: {r.admin_note}</p>}
+          </div>
+        ))}
+        {!filtered.length && <p className="text-center text-xs text-muted-foreground py-8">No requests.</p>}
+      </div>
+
+      {approveFor && (
+        <GrantProModal
+          targetLabel={`${approveFor.name} (${approveFor.email})`}
+          onClose={() => setApproveFor(null)}
+          onConfirm={async (duration, customDate) => {
+            try {
+              await approve({ data: { requestId: approveFor.id, duration, customDate } });
+              toast.success("Approved & PRO activated");
+              setApproveFor(null); reload(); onChanged?.();
+            } catch (e) { toast.error((e as Error).message); }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------- PRO System (master switch + price) ----------
+function ProFeaturesTab() {
+  const set = useServerFn(adminSetSetting);
+  const [enabled, setEnabled] = useState(true);
+  const [price, setPrice] = useState("199");
+
+  useEffect(() => {
+    supabase.from("settings").select("key,value").in("key", ["pro_system_enabled", "pro_price"]).then(({ data }) => {
+      const map = new Map((data ?? []).map((r) => [r.key, r.value as string]));
+      setEnabled((map.get("pro_system_enabled") ?? "true") !== "false");
+      setPrice(map.get("pro_price") ?? "199");
+    });
+  }, []);
+
+  const toggle = async () => {
+    const next = !enabled;
+    setEnabled(next);
+    try { await set({ data: { key: "pro_system_enabled", value: next ? "true" : "false" } }); toast.success(next ? "PRO System ON" : "PRO System OFF — all features free"); }
+    catch (e) { toast.error((e as Error).message); setEnabled(!next); }
+  };
+  const savePrice = async () => {
+    try { await set({ data: { key: "pro_price", value: price } }); toast.success("Price saved"); }
+    catch (e) { toast.error((e as Error).message); }
+  };
+
+  return (
+    <div className="space-y-4 max-w-2xl">
+      <div className={`rounded-2xl p-6 ${enabled ? "glass-strong" : "bg-emerald-500/10 border border-emerald-400/30"}`}>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-xl font-bold flex items-center gap-2">
+              <Diamond className="h-5 w-5 text-amber-300" /> PRO System
+            </h2>
+            <p className="text-xs text-muted-foreground mt-1">
+              {enabled
+                ? "ON — PRO modes locked, upgrade prompts shown, badges visible."
+                : "OFF — ALL features free for everyone. No PRO badges, no upgrade prompts."}
+            </p>
+          </div>
+          <button onClick={toggle}
+            className={`rounded-full px-6 py-2 text-sm font-bold ${enabled ? "bg-gradient-to-r from-amber-400 to-amber-600 text-black" : "bg-emerald-500 text-white"}`}>
+            {enabled ? "ON" : "OFF"}
+          </button>
+        </div>
+      </div>
+
+      <div className="glass-strong rounded-2xl p-5 space-y-3">
+        <h3 className="font-bold">PRO Price (shown in upgrade modal)</h3>
+        <div className="flex gap-2 items-center">
+          <span className="text-lg">৳</span>
+          <input value={price} onChange={(e) => setPrice(e.target.value)} type="number" min="0"
+            className="flex-1 glass rounded-lg px-3 py-2 text-sm" placeholder="199" />
+          <span className="text-sm text-muted-foreground">/ মাস</span>
+          <button onClick={savePrice} className="rounded-lg bg-neon-gradient px-4 py-2 text-xs font-bold text-primary-foreground">Save</button>
+        </div>
+        <p className="text-[11px] text-muted-foreground">Preview: <span className="font-display text-amber-300 font-bold">মাত্র ৳{price || "0"}/মাস</span></p>
+      </div>
+    </div>
+  );
+}
