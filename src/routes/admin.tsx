@@ -150,16 +150,18 @@ function StatsTab() {
   );
 }
 
-type ProfileRow = { id: string; email: string; name: string; avatar: string | null; is_pro: boolean; is_banned: boolean; message_count: number; created_at: string };
+type ProfileRow = { id: string; email: string; name: string; avatar: string | null; is_pro: boolean; is_banned: boolean; message_count: number; created_at: string; pro_expires_at: string | null };
 type UserFilter = "all" | "pro" | "free" | "banned";
 
-function UsersTab() {
+function UsersTab({ onChanged }: { onChanged?: () => void }) {
   const get = useServerFn(adminGetUsers);
   const upd = useServerFn(adminUpdateUser);
   const del = useServerFn(adminDeleteUser);
+  const revoke = useServerFn(adminRevokePro);
   const [users, setUsers] = useState<ProfileRow[]>([]);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<UserFilter>("all");
+  const [grantFor, setGrantFor] = useState<ProfileRow | null>(null);
   const reload = () => get().then((r) => setUsers(r.users as ProfileRow[])).catch((e) => toast.error((e as Error).message));
   useEffect(() => { reload(); }, []);
 
@@ -174,8 +176,9 @@ function UsersTab() {
     });
   }, [users, q, filter]);
 
-  const togglePro = async (u: ProfileRow) => {
-    try { await upd({ data: { userId: u.id, is_pro: !u.is_pro } }); toast.success(u.is_pro ? "PRO removed" : "PRO granted"); reload(); }
+  const revokePro = async (u: ProfileRow) => {
+    if (!confirm(`Revoke PRO from ${u.email}?`)) return;
+    try { await revoke({ data: { userId: u.id } }); toast.success("PRO revoked"); reload(); onChanged?.(); }
     catch (e) { toast.error((e as Error).message); }
   };
   const toggleBan = async (u: ProfileRow) => {
@@ -231,7 +234,9 @@ function UsersTab() {
                 <td className="text-center">{u.is_pro ? <Check className="inline h-4 w-4 text-amber-400" /> : <X className="inline h-4 w-4 text-muted-foreground/40" />}</td>
                 <td className="text-center">{u.is_banned ? <Ban className="inline h-4 w-4 text-destructive" /> : <X className="inline h-4 w-4 text-muted-foreground/40" />}</td>
                 <td className="px-4 py-2 text-right space-x-1 whitespace-nowrap">
-                  <button onClick={() => togglePro(u)} className="rounded-lg bg-amber-400/20 px-2 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/30">{u.is_pro ? "Remove PRO" : "Grant PRO"}</button>
+                  {u.is_pro
+                    ? <button onClick={() => revokePro(u)} className="rounded-lg bg-amber-400/20 px-2 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/30">Remove PRO</button>
+                    : <button onClick={() => setGrantFor(u)} className="rounded-lg bg-amber-400/20 px-2 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/30">Grant PRO</button>}
                   <button onClick={() => toggleBan(u)} className="rounded-lg bg-destructive/20 px-2 py-1 text-[11px] font-bold text-destructive hover:bg-destructive/30">{u.is_banned ? "Unban" : "Ban"}</button>
                   <button onClick={() => removeUser(u)} className="rounded-lg p-1.5 text-destructive hover:bg-destructive/20"><Trash2 className="h-3.5 w-3.5" /></button>
                 </td>
