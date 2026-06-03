@@ -2,19 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
 
 export const Route = createFileRoute("/")({
+  ssr: false,
   head: () => ({
     meta: [
-      { title: "MHN GPT — Your AI companion" },
-      {
-        name: "description",
-        content:
-          "MHN GPT — a premium, futuristic AI chat experience. Beautifully designed, lightning fast, personalized to you.",
-      },
-      { property: "og:title", content: "MHN GPT" },
-      {
-        property: "og:description",
-        content: "A premium, futuristic AI chat experience.",
-      },
+      { title: "MHN GPT — Powered by MAHENDRO AI" },
+      { name: "description", content: "MHN GPT — a premium AI chat experience by Team MHN. Powered by MAHENDRO AI." },
     ],
   }),
   component: () => <AppShell threadId={null} />,

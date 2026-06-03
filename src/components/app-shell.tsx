@@ -3,12 +3,15 @@ import { AnimatePresence } from "framer-motion";
 import { Menu } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useChatStore } from "@/lib/use-chat-store";
+import { useAuth } from "@/lib/auth";
+import { useModes, type Mode } from "@/lib/modes-store";
 import { AuroraBackground } from "./aurora-background";
 import { ChatWindow } from "./chat-window";
 import { LoadingScreen } from "./loading-screen";
 import { MhnLogo } from "./mhn-logo";
-import { OnboardingModal } from "./onboarding-modal";
 import { Sidebar } from "./sidebar";
+import { LoginModal } from "./login-modal";
+import { GetProModal } from "./get-pro-modal";
 
 interface AppShellProps {
   threadId: string | null;
@@ -16,22 +19,23 @@ interface AppShellProps {
 
 export function AppShell({ threadId }: AppShellProps) {
   const navigate = useNavigate();
-  const { threads, userName, setName, createThread, deleteThread } = useChatStore();
+  const { threads, userName, createThread, deleteThread } = useChatStore();
+  const { profile, signOut, loading } = useAuth();
+  const { modes, active: activeMode, setActive } = useModes();
   const [booting, setBooting] = useState(true);
-  const [askingName, setAskingName] = useState(false);
+  const [showLogin, setShowLogin] = useState<string | null>(null);
+  const [showPro, setShowPro] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setBooting(false), 1600);
+    const t = setTimeout(() => setBooting(false), 1200);
     return () => clearTimeout(t);
   }, []);
-
-  useEffect(() => {
-    if (!booting && !userName) setAskingName(true);
-  }, [booting, userName]);
 
   const handleNewChat = () => {
     const id = createThread();
     navigate({ to: "/$threadId", params: { threadId: id } });
+    setMobileOpen(false);
   };
 
   const handleCreateInline = () => {
@@ -40,43 +44,76 @@ export function AppShell({ threadId }: AppShellProps) {
     return id;
   };
 
-  const handleName = (name: string) => {
-    setName(name);
-    setAskingName(false);
+  const handlePickMode = (m: Mode) => {
+    if (m.is_pro && !profile) {
+      setShowLogin("This is a PRO mode. Sign in to unlock.");
+      return;
+    }
+    if (m.is_pro && profile && !profile.is_pro) {
+      setShowPro(true);
+      return;
+    }
+    setActive(m.id);
   };
 
   return (
     <div className="relative flex h-screen w-full overflow-hidden">
       <AuroraBackground />
 
-      <AnimatePresence>{booting && <LoadingScreen />}</AnimatePresence>
-      <AnimatePresence>
-        {!booting && askingName && <OnboardingModal onSubmit={handleName} />}
-      </AnimatePresence>
+      <AnimatePresence>{(booting || loading) && <LoadingScreen />}</AnimatePresence>
 
       <Sidebar
         threads={threads}
+        modes={modes}
+        activeModeId={activeMode?.id ?? null}
+        onPickMode={handlePickMode}
+        profile={profile}
         userName={userName}
         onNewChat={handleNewChat}
         onDeleteThread={deleteThread}
-        onEditName={() => setAskingName(true)}
+        onLogin={() => setShowLogin("Welcome! Sign in to unlock everything.")}
+        onSignOut={signOut}
+        onOpenPro={() => setShowPro(true)}
       />
+
+      {/* Mobile sidebar drawer */}
+      {mobileOpen && (
+        <div className="md:hidden fixed inset-0 z-40">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-72">
+            <Sidebar
+              threads={threads}
+              modes={modes}
+              activeModeId={activeMode?.id ?? null}
+              onPickMode={(m) => { handlePickMode(m); setMobileOpen(false); }}
+              profile={profile}
+              userName={userName}
+              onNewChat={handleNewChat}
+              onDeleteThread={deleteThread}
+              onLogin={() => { setShowLogin("Welcome! Sign in to unlock everything."); setMobileOpen(false); }}
+              onSignOut={signOut}
+              onOpenPro={() => { setShowPro(true); setMobileOpen(false); }}
+            />
+          </div>
+        </div>
+      )}
 
       <main className="relative flex h-full min-w-0 flex-1 flex-col">
         <header className="md:hidden flex items-center justify-between border-b border-border/40 px-4 py-3 glass-strong">
+          <button onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-muted-foreground hover:bg-white/5">
+            <Menu className="h-4 w-4" />
+          </button>
           <div className="flex items-center gap-2">
             <MhnLogo size={26} />
             <span className="font-display font-bold text-neon-gradient">MHN GPT</span>
           </div>
-          <button
-            onClick={handleNewChat}
-            className="rounded-lg p-2 text-muted-foreground hover:bg-white/5"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
+          <div className="w-9" />
         </header>
         <ChatWindow threadId={threadId} onCreateThread={handleCreateInline} />
       </main>
+
+      <LoginModal open={!!showLogin} onClose={() => setShowLogin(null)} reason={showLogin ?? undefined} />
+      <GetProModal open={showPro} onClose={() => setShowPro(false)} />
     </div>
   );
 }
