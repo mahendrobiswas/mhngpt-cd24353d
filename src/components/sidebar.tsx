@@ -18,12 +18,13 @@ interface SidebarProps {
   onLogin: () => void;
   onSignOut: () => void;
   onOpenPro: () => void;
+  forceVisible?: boolean;
 }
 
 export function Sidebar({
   threads, modes, activeModeId, onPickMode,
   profile, userName, onNewChat, onDeleteThread,
-  onLogin, onSignOut, onOpenPro,
+  onLogin, onSignOut, onOpenPro, forceVisible = false,
 }: SidebarProps) {
   const params = useParams({ strict: false }) as { threadId?: string };
   const activeId = params.threadId;
