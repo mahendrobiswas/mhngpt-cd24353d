@@ -142,6 +142,45 @@ export type Database = {
         }
         Relationships: []
       }
+      pro_requests: {
+        Row: {
+          admin_note: string | null
+          created_at: string
+          email: string
+          id: string
+          message: string | null
+          name: string
+          phone: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          admin_note?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          message?: string | null
+          name: string
+          phone: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          message?: string | null
+          name?: string
+          phone?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar: string | null
@@ -153,6 +192,7 @@ export type Database = {
           is_pro: boolean
           message_count: number
           name: string | null
+          pro_expires_at: string | null
         }
         Insert: {
           avatar?: string | null
@@ -164,6 +204,7 @@ export type Database = {
           is_pro?: boolean
           message_count?: number
           name?: string | null
+          pro_expires_at?: string | null
         }
         Update: {
           avatar?: string | null
@@ -175,6 +216,7 @@ export type Database = {
           is_pro?: boolean
           message_count?: number
           name?: string | null
+          pro_expires_at?: string | null
         }
         Relationships: []
       }
