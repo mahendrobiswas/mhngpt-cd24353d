@@ -58,7 +58,7 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await ensureAdmin(context.userId, context.claims?.email as string | undefined, data.password);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const patch: Record<string, unknown> = {};
+    const patch: { is_pro?: boolean; is_banned?: boolean } = {};
     if (typeof data.is_pro === "boolean") patch.is_pro = data.is_pro;
     if (typeof data.is_banned === "boolean") patch.is_banned = data.is_banned;
     const { error } = await supabaseAdmin.from("profiles").update(patch).eq("id", data.userId);
