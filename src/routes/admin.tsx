@@ -9,10 +9,14 @@ import {
   adminUpsertKnowledge, adminDeleteKnowledge,
   adminSetSetting,
 } from "@/lib/admin.functions";
+import {
+  adminListProRequests, adminApproveProRequest, adminRejectProRequest,
+  adminDeleteProRequest, adminGrantPro, adminRevokePro, adminPendingProCount,
+} from "@/lib/pro.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { MhnLogo } from "@/components/mhn-logo";
 import { AuroraBackground } from "@/components/aurora-background";
-import { ArrowLeft, Ban, BarChart3, Check, Diamond, Edit, MessageSquare, Plus, Search, Settings as SettingsIcon, Sparkles, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, Ban, BarChart3, Check, Diamond, Edit, Inbox, MessageSquare, Plus, Search, Settings as SettingsIcon, Sparkles, Trash2, Users, X } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin — MHN GPT" }] }),
@@ -40,11 +44,13 @@ function AdminPage() {
   return <AdminConsole />;
 }
 
-type Tab = "stats" | "users" | "modes" | "knowledge" | "announce" | "settings";
+type Tab = "stats" | "users" | "pro" | "proFeatures" | "modes" | "knowledge" | "announce" | "settings";
 
 const TABS: { id: Tab; label: string; icon: typeof BarChart3 }[] = [
   { id: "stats", label: "Dashboard", icon: BarChart3 },
   { id: "users", label: "Users", icon: Users },
+  { id: "pro", label: "PRO Requests", icon: Inbox },
+  { id: "proFeatures", label: "PRO System", icon: Diamond },
   { id: "modes", label: "Modes", icon: Sparkles },
   { id: "knowledge", label: "Knowledge", icon: MessageSquare },
   { id: "announce", label: "Banner", icon: Diamond },
@@ -53,6 +59,15 @@ const TABS: { id: Tab; label: string; icon: typeof BarChart3 }[] = [
 
 function AdminConsole() {
   const [tab, setTab] = useState<Tab>("stats");
+  const [pending, setPending] = useState(0);
+  const getPending = useServerFn(adminPendingProCount);
+  useEffect(() => {
+    const load = () => getPending().then((r) => setPending(r.count)).catch(() => {});
+    load();
+    const i = setInterval(load, 30_000);
+    return () => clearInterval(i);
+  }, []);
+
   return (
     <div className="relative min-h-screen">
       <AuroraBackground />
@@ -66,15 +81,20 @@ function AdminConsole() {
         <nav className="ml-auto flex gap-1 overflow-x-auto">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => setTab(id)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${tab === id ? "bg-neon-gradient text-primary-foreground" : "text-muted-foreground hover:bg-white/5"}`}>
+              className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${tab === id ? "bg-neon-gradient text-primary-foreground" : "text-muted-foreground hover:bg-white/5"}`}>
               <Icon className="h-3.5 w-3.5" />{label}
+              {id === "pro" && pending > 0 && (
+                <span className="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{pending}</span>
+              )}
             </button>
           ))}
         </nav>
       </header>
       <main className="mx-auto max-w-6xl p-4 md:p-6">
         {tab === "stats" && <StatsTab />}
-        {tab === "users" && <UsersTab />}
+        {tab === "users" && <UsersTab onChanged={() => getPending().then((r) => setPending(r.count))} />}
+        {tab === "pro" && <ProRequestsTab onChanged={() => getPending().then((r) => setPending(r.count))} />}
+        {tab === "proFeatures" && <ProFeaturesTab />}
         {tab === "modes" && <ModesTab />}
         {tab === "knowledge" && <KnowledgeTab />}
         {tab === "announce" && <AnnounceTab />}
