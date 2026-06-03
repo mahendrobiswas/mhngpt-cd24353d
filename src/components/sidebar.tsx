@@ -18,12 +18,13 @@ interface SidebarProps {
   onLogin: () => void;
   onSignOut: () => void;
   onOpenPro: () => void;
+  forceVisible?: boolean;
 }
 
 export function Sidebar({
   threads, modes, activeModeId, onPickMode,
   profile, userName, onNewChat, onDeleteThread,
-  onLogin, onSignOut, onOpenPro,
+  onLogin, onSignOut, onOpenPro, forceVisible = false,
 }: SidebarProps) {
   const params = useParams({ strict: false }) as { threadId?: string };
   const activeId = params.threadId;
@@ -40,7 +41,7 @@ export function Sidebar({
   const displayEmail = profile?.email ?? "Not signed in";
 
   return (
-    <aside className="hidden md:flex h-full w-72 shrink-0 flex-col glass-strong border-r border-border/60">
+    <aside className={`${forceVisible ? "flex" : "hidden md:flex"} h-full w-72 shrink-0 flex-col glass-strong border-r border-border/60`}>
       <div className="flex items-center gap-3 px-5 py-5 border-b border-border/40">
         <MhnLogo size={36} />
         <div className="min-w-0">
