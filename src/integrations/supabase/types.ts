@@ -47,18 +47,27 @@ export type Database = {
           created_at: string
           id: string
           keyword: string
+          keywords: string[]
+          priority: string
+          title: string | null
         }
         Insert: {
           content: string
           created_at?: string
           id?: string
           keyword: string
+          keywords?: string[]
+          priority?: string
+          title?: string | null
         }
         Update: {
           content?: string
           created_at?: string
           id?: string
           keyword?: string
+          keywords?: string[]
+          priority?: string
+          title?: string | null
         }
         Relationships: []
       }
@@ -98,31 +107,37 @@ export type Database = {
         Row: {
           active: boolean
           created_at: string
+          description: string | null
           emoji: string
           id: string
           is_pro: boolean
           name: string
           order: number
+          placeholder: string | null
           system_prompt: string
         }
         Insert: {
           active?: boolean
           created_at?: string
+          description?: string | null
           emoji?: string
           id?: string
           is_pro?: boolean
           name: string
           order?: number
+          placeholder?: string | null
           system_prompt: string
         }
         Update: {
           active?: boolean
           created_at?: string
+          description?: string | null
           emoji?: string
           id?: string
           is_pro?: boolean
           name?: string
           order?: number
+          placeholder?: string | null
           system_prompt?: string
         }
         Relationships: []
