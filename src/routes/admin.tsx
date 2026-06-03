@@ -158,6 +158,7 @@ function UsersTab({ onChanged }: { onChanged?: () => void }) {
   const upd = useServerFn(adminUpdateUser);
   const del = useServerFn(adminDeleteUser);
   const revoke = useServerFn(adminRevokePro);
+  const grant = useServerFn(adminGrantPro);
   const [users, setUsers] = useState<ProfileRow[]>([]);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<UserFilter>("all");
@@ -252,7 +253,7 @@ function UsersTab({ onChanged }: { onChanged?: () => void }) {
           onClose={() => setGrantFor(null)}
           onConfirm={async (duration, customDate) => {
             try {
-              await useServerFn(adminGrantPro)({ data: { userId: grantFor.id, duration, customDate } });
+              await grant({ data: { userId: grantFor.id, duration, customDate } });
               toast.success("PRO granted");
               setGrantFor(null); reload(); onChanged?.();
             } catch (e) { toast.error((e as Error).message); }
