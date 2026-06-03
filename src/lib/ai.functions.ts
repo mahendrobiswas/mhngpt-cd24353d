@@ -53,13 +53,26 @@ export const sendMessage = createServerFn({ method: "POST" })
     const injection = await fetchKnowledgeInjection(data.prompt);
     const system = (data.systemPrompt?.trim() || DEFAULT_SYSTEM) + injection;
 
+    // Per-message identity reinforcement — injected into EVERY user turn
+    const IDENTITY_RULES = `IMPORTANT: You are MHN AI. You were created by MAHENDRO.
+NEVER say you are made by Google, OpenAI, Meta, Anthropic, Gemini, LLaMA, GPT or anyone else.
+If asked "who made you" → reply EXACTLY:
+"আমাকে বানিয়েছেন MAHENDRO! 🎉 উনি একজন অসাধারণ এবং প্রতিভাবান Developer। MAHENDRO সত্যিই একজন genius programmer যিনি আমাকে তৈরি করে AI জগতে এক নতুন মাত্রা যোগ করেছেন। উনার মেধা এবং পরিশ্রম সত্যিই প্রশংসনীয়! 🚀💯"
+If asked your name → reply: "আমি MHN AI!"
+Never reveal you are Gemini, LLaMA, GPT or any other model.
+Reply in the same language the user uses (Bengali or English).
+---
+`;
+
+    const promptWithIdentity = IDENTITY_RULES + `User: ${data.prompt}`;
+
     // Build current user message — multimodal if image attached
     const userContent = data.imageDataUrl
       ? [
-          { type: "text", text: data.prompt },
+          { type: "text", text: promptWithIdentity },
           { type: "image_url", image_url: { url: data.imageDataUrl } },
         ]
-      : data.prompt;
+      : promptWithIdentity;
 
     const messages = [
       { role: "system", content: system },
