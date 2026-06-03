@@ -1,12 +1,20 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { Diamond } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { buildAiUrl } from "@/config/api";
+import { useServerFn } from "@tanstack/react-start";
 import { type ChatMessage, newId } from "@/lib/chat-storage";
 import { useChatStore } from "@/lib/use-chat-store";
+import { useAuth } from "@/lib/auth";
+import { useModes } from "@/lib/modes-store";
+import { FREE_LIMIT, getFreeCount, incFreeCount } from "@/lib/free-limit";
+import { sendMessage } from "@/lib/ai.functions";
 import { MessageBubble } from "./message-bubble";
 import { PromptDock } from "./prompt-dock";
 import { SuggestedPrompts } from "./suggested-prompts";
 import { TypingIndicator } from "./typing-indicator";
+import { LoginModal } from "./login-modal";
+import { GetProModal } from "./get-pro-modal";
+import { AnnouncementBanner } from "./announcement-banner";
 
 interface ChatWindowProps {
   threadId: string | null;
@@ -15,95 +23,68 @@ interface ChatWindowProps {
 
 export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
   const { userName, getThread, appendMessage } = useChatStore();
+  const { profile } = useAuth();
+  const { active: activeMode } = useModes();
+  const callAi = useServerFn(sendMessage);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [showLogin, setShowLogin] = useState<string | null>(null);
+  const [showPro, setShowPro] = useState(false);
+  const [freeCount, setFreeCount] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { setFreeCount(getFreeCount()); }, []);
 
   const thread = threadId ? getThread(threadId) : null;
   const messages = thread?.messages ?? [];
 
-  // Greet user on first thread visit (empty thread)
   useEffect(() => {
-    if (thread && thread.messages.length === 0 && userName) {
-      const greeting: ChatMessage = {
-        id: newId(),
-        role: "assistant",
-        content: `Hey **${userName}** 👋 — I'm MHN GPT. What would you like to explore today?`,
-        createdAt: Date.now(),
-      };
-      const t = setTimeout(() => appendMessage(thread.id, greeting), 350);
-      return () => clearTimeout(t);
-    }
-  }, [thread?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({
-      top: scrollRef.current.scrollHeight,
-      behavior: "smooth",
-    });
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.length, isLoading]);
 
   const send = async (text?: string) => {
     const prompt = (text ?? input).trim();
     if (!prompt || isLoading) return;
 
-    let activeId = threadId;
-    if (!activeId) {
-      activeId = onCreateThread();
+    // free limit gate
+    if (!profile && freeCount >= FREE_LIMIT) {
+      setShowLogin("Free limit reached! Login to continue chatting for free.");
+      return;
+    }
+    if (profile?.is_banned) {
+      setShowLogin("Your account has been banned. Contact support.");
+      return;
     }
 
-    const userMsg: ChatMessage = {
-      id: newId(),
-      role: "user",
-      content: prompt,
-      createdAt: Date.now(),
-    };
+    let activeId = threadId ?? onCreateThread();
+
+    const userMsg: ChatMessage = { id: newId(), role: "user", content: prompt, createdAt: Date.now() };
     appendMessage(activeId, userMsg);
     setInput("");
-    setError(null);
     setIsLoading(true);
 
-    const controller = new AbortController();
-    abortRef.current = controller;
+    if (!profile) setFreeCount(incFreeCount());
 
     try {
-      const res = await fetch(buildAiUrl(prompt), {
-        method: "GET",
-        signal: controller.signal,
+      const history = messages.slice(-12).map((m) => ({ role: m.role, content: m.content }));
+      const res = await callAi({
+        data: {
+          prompt,
+          systemPrompt: activeMode?.system_prompt,
+          history,
+        },
       });
-      if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-      const contentType = res.headers.get("content-type") ?? "";
-      let answer: string;
-      if (contentType.includes("application/json")) {
-        const data = await res.json();
-        answer =
-          typeof data === "string"
-            ? data
-            : (data.response ?? data.answer ?? data.result ?? data.text ?? JSON.stringify(data));
-      } else {
-        answer = await res.text();
-      }
-
-      const assistant: ChatMessage = {
-        id: newId(),
-        role: "assistant",
-        content: answer.trim() || "*(empty response)*",
+      const answer = res.error || !res.response
+        ? (res.error ?? "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏")
+        : res.response;
+      appendMessage(activeId, { id: newId(), role: "assistant", content: answer, createdAt: Date.now() });
+    } catch {
+      appendMessage(activeId, {
+        id: newId(), role: "assistant",
+        content: "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏",
         createdAt: Date.now(),
-      };
-      appendMessage(activeId, assistant);
-    } catch (err) {
-      if ((err as Error).name === "AbortError") return;
-      const message = (err as Error).message ?? "Unknown error";
-      setError(message);
-      const assistant: ChatMessage = {
-        id: newId(),
-        role: "assistant",
-        content: `⚠️ I couldn't reach the AI service.\n\n\`\`\`\n${message}\n\`\`\`\n\nCheck that your endpoint is reachable. You can swap the base URL in \`src/config/api.ts\`.`,
-        createdAt: Date.now(),
-      };
-      appendMessage(activeId, assistant);
+      });
     } finally {
       setIsLoading(false);
       abortRef.current = null;
@@ -111,29 +92,58 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
   };
 
   const stop = () => abortRef.current?.abort();
-
   const isEmpty = !thread || thread.messages.length === 0;
 
   return (
     <div className="relative flex h-full flex-1 flex-col">
+      <AnnouncementBanner />
+
+      {/* Top bar */}
+      <div className="flex items-center justify-between border-b border-border/40 px-4 py-2.5">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          {activeMode && (
+            <>
+              <span>{activeMode.emoji}</span>
+              <span className="font-medium text-foreground/90">{activeMode.name}</span>
+            </>
+          )}
+          {profile?.is_pro && (
+            <span className="ml-2 flex items-center gap-1 rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+              <Diamond className="h-2.5 w-2.5" /> PRO
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          {!profile && (
+            <span className="text-[11px] text-muted-foreground/70">
+              {freeCount} / {FREE_LIMIT} free messages used
+            </span>
+          )}
+          {!profile?.is_pro && (
+            <button
+              onClick={() => setShowPro(true)}
+              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-600 px-3 py-1.5 text-xs font-bold text-black shadow-[0_4px_16px_oklch(0.85_0.18_85/0.35)]"
+            >
+              <Diamond className="h-3 w-3" /> Get Pro
+            </button>
+          )}
+        </div>
+      </div>
+
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         {isEmpty && !isLoading ? (
           <div className="flex min-h-full items-center justify-center">
-            <SuggestedPrompts userName={userName} onPick={(p) => send(p)} />
+            <SuggestedPrompts userName={profile?.name ?? userName} onPick={(p) => send(p)} />
           </div>
         ) : (
           <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
             <AnimatePresence initial={false}>
               {messages.map((m) => (
-                <MessageBubble key={m.id} message={m} userName={userName} />
+                <MessageBubble key={m.id} message={m} userName={profile?.name ?? userName} />
               ))}
             </AnimatePresence>
             {isLoading && (
-              <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex gap-3"
-              >
+              <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
                 <div className="h-8 w-8 rounded-xl bg-neon-gradient glow-cyan" />
                 <div className="flex items-center rounded-2xl glass px-4 py-3">
                   <TypingIndicator />
@@ -152,11 +162,8 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         isStreaming={isLoading}
       />
 
-      {error && (
-        <div className="sr-only" role="alert">
-          {error}
-        </div>
-      )}
+      <LoginModal open={!!showLogin} onClose={() => setShowLogin(null)} reason={showLogin ?? undefined} />
+      <GetProModal open={showPro} onClose={() => setShowPro(false)} />
     </div>
   );
 }

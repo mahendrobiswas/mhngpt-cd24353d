@@ -2,9 +2,8 @@ import { createFileRoute, useParams } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
 
 export const Route = createFileRoute("/$threadId")({
-  head: () => ({
-    meta: [{ title: "MHN GPT — Chat" }],
-  }),
+  ssr: false,
+  head: () => ({ meta: [{ title: "MHN GPT — Chat" }] }),
   component: ThreadPage,
 });
 
