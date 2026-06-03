@@ -30,6 +30,7 @@ export function Sidebar({
   const params = useParams({ strict: false }) as { threadId?: string };
   const activeId = params.threadId;
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
 
   const handleDelete = (e: React.MouseEvent, id: string) => {
     e.preventDefault();
@@ -134,6 +135,11 @@ export function Sidebar({
       </nav>
 
       <div className="border-t border-border/40 p-3 space-y-2">
+        {isAdmin && (
+          <Link to="/admin" className="flex w-full items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500/15 to-amber-700/15 border border-amber-400/30 px-3 py-2 text-xs font-bold text-amber-200 hover:from-amber-500/25 hover:to-amber-700/25">
+            <Shield className="h-3.5 w-3.5" /> Admin Panel
+          </Link>
+        )}
         {profile?.is_pro && (
           <div className="flex items-center gap-1.5 rounded-lg bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-300">
             <Diamond className="h-3 w-3" /> PRO ACTIVE
