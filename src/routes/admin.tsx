@@ -246,6 +246,19 @@ function UsersTab({ onChanged }: { onChanged?: () => void }) {
           </tbody>
         </table>
       </div>
+      {grantFor && (
+        <GrantProModal
+          targetLabel={grantFor.email}
+          onClose={() => setGrantFor(null)}
+          onConfirm={async (duration, customDate) => {
+            try {
+              await useServerFn(adminGrantPro)({ data: { userId: grantFor.id, duration, customDate } });
+              toast.success("PRO granted");
+              setGrantFor(null); reload(); onChanged?.();
+            } catch (e) { toast.error((e as Error).message); }
+          }}
+        />
+      )}
     </div>
   );
 }
