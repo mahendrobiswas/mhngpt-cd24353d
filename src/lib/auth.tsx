@@ -11,6 +11,7 @@ export interface Profile {
   is_banned: boolean;
   message_count: number;
   custom_ai_name: string | null;
+  pro_expires_at?: string | null;
 }
 
 interface AuthState {
@@ -19,6 +20,7 @@ interface AuthState {
   profile: Profile | null;
   isAdmin: boolean;
   loading: boolean;
+  proSystemEnabled: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -28,28 +30,34 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [rawProfile, setRawProfile] = useState<Profile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [proSystemEnabled, setProSystemEnabled] = useState(true);
+
+  const loadSettings = async () => {
+    const { data } = await supabase.from("settings").select("key,value").eq("key", "pro_system_enabled").maybeSingle();
+    setProSystemEnabled((data?.value ?? "true") !== "false");
+  };
 
   const loadProfile = async (uid: string) => {
     const [{ data: prof }, { data: roles }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", uid),
     ]);
-    setProfile((prof as Profile) ?? null);
+    setRawProfile((prof as Profile) ?? null);
     setIsAdmin(!!roles?.some((r) => r.role === "admin"));
   };
 
   useEffect(() => {
+    loadSettings();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user) {
-        // defer to avoid recursion
         setTimeout(() => loadProfile(s.user.id), 0);
       } else {
-        setProfile(null);
+        setRawProfile(null);
         setIsAdmin(false);
       }
     });
@@ -62,15 +70,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
-  };
+  const signOut = async () => { await supabase.auth.signOut(); };
   const refreshProfile = async () => {
+    await loadSettings();
     if (user) await loadProfile(user.id);
   };
 
+  // Compute effective profile: pro_system OFF → everyone PRO; expired → not PRO
+  let profile: Profile | null = rawProfile;
+  if (rawProfile) {
+    let effectivePro = rawProfile.is_pro;
+    if (rawProfile.pro_expires_at) {
+      effectivePro = effectivePro && new Date(rawProfile.pro_expires_at).getTime() > Date.now();
+    }
+    if (!proSystemEnabled) effectivePro = true;
+    profile = { ...rawProfile, is_pro: effectivePro };
+  }
+
   return (
-    <AuthContext.Provider value={{ user, session, profile, isAdmin, loading, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, session, profile, isAdmin, loading, proSystemEnabled, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

@@ -30,7 +30,7 @@ export function Sidebar({
   const params = useParams({ strict: false }) as { threadId?: string };
   const activeId = params.threadId;
   const navigate = useNavigate();
-  const { isAdmin } = useAuth();
+  const { isAdmin, proSystemEnabled } = useAuth();
 
   const handleDelete = (e: React.MouseEvent, id: string) => {
     e.preventDefault();
@@ -69,7 +69,8 @@ export function Sidebar({
         <div className="mt-2 space-y-1">
           {modes.map((m) => {
             const isActive = m.id === activeModeId;
-            const locked = m.is_pro && !profile?.is_pro;
+            const proShown = m.is_pro && proSystemEnabled;
+            const locked = proShown && !profile?.is_pro;
             return (
               <button
                 key={m.id}
@@ -82,7 +83,7 @@ export function Sidebar({
               >
                 <span className="text-base">{m.emoji}</span>
                 <span className="flex-1 text-left truncate">{m.name}</span>
-                {m.is_pro && (
+                {proShown && (
                   <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${locked ? "bg-amber-400/20 text-amber-300" : "bg-amber-400 text-black"}`}>PRO</span>
                 )}
               </button>
