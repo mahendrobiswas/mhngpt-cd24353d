@@ -1,11 +1,11 @@
 import { motion } from "framer-motion";
-import { ArrowUp, Mic, Paperclip, Square } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ArrowUp, Mic, Paperclip, Square, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 interface PromptDockProps {
   value: string;
   onChange: (v: string) => void;
-  onSubmit: () => void;
+  onSubmit: (imageDataUrl?: string) => void;
   onStop?: () => void;
   isStreaming?: boolean;
   disabled?: boolean;
@@ -20,6 +20,17 @@ export function PromptDock({
   disabled,
 }: PromptDockProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const recogRef = useRef<any>(null);
+  const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    setSpeechSupported(!!SR);
+  }, []);
 
   useEffect(() => {
     const el = ref.current;
@@ -28,27 +39,91 @@ export function PromptDock({
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [value]);
 
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
+  useEffect(() => { ref.current?.focus(); }, []);
 
   const submit = () => {
-    if (disabled || !value.trim()) return;
-    onSubmit();
+    if (disabled || (!value.trim() && !imageDataUrl)) return;
+    const img = imageDataUrl ?? undefined;
+    setImageDataUrl(null);
+    onSubmit(img);
     requestAnimationFrame(() => ref.current?.focus());
   };
 
-  const canSend = !!value.trim() && !disabled;
+  const handleFile = (file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Image must be under 5MB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setImageDataUrl(reader.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const toggleMic = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) return;
+    if (listening) {
+      recogRef.current?.stop();
+      return;
+    }
+    const r = new SR();
+    r.continuous = false;
+    r.interimResults = true;
+    r.lang = /[\u0980-\u09FF]/.test(value) ? "bn-BD" : "en-US";
+    let finalText = value;
+    r.onresult = (e: any) => {
+      let interim = "";
+      let final = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) final += t;
+        else interim += t;
+      }
+      if (final) finalText = (finalText + " " + final).trim();
+      onChange((finalText + " " + interim).trim());
+    };
+    r.onend = () => { setListening(false); recogRef.current = null; };
+    r.onerror = () => { setListening(false); recogRef.current = null; };
+    recogRef.current = r;
+    setListening(true);
+    r.start();
+  };
+
+  const canSend = (!!value.trim() || !!imageDataUrl) && !disabled;
 
   return (
     <div className="pointer-events-none sticky bottom-0 z-20 px-4 pb-4 pt-2">
       <div className="pointer-events-auto mx-auto w-full max-w-3xl">
         <div className="ring-glow relative rounded-3xl glass-strong p-2 shadow-[0_8px_30px_oklch(0_0_0/0.35)] transition">
+          {imageDataUrl && (
+            <div className="relative inline-block m-2">
+              <img src={imageDataUrl} alt="" className="h-20 w-20 rounded-xl object-cover border border-border/60" />
+              <button
+                onClick={() => setImageDataUrl(null)}
+                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
           <div className="flex items-end gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFile(f);
+                e.target.value = "";
+              }}
+            />
             <button
               type="button"
+              onClick={() => fileRef.current?.click()}
               className="flex h-10 w-10 items-center justify-center rounded-2xl text-muted-foreground transition hover:bg-white/5 hover:text-foreground"
-              title="Attach"
+              title="Attach image"
             >
               <Paperclip className="h-4.5 w-4.5" />
             </button>
@@ -63,16 +138,23 @@ export function PromptDock({
                 }
               }}
               rows={1}
-              placeholder="Message MHN GPT…"
+              placeholder={listening ? "শুনছি… কথা বলুন" : "Message MHN GPT…"}
               className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[0.95rem] text-foreground placeholder:text-muted-foreground/60 outline-none"
             />
-            <button
-              type="button"
-              className="flex h-10 w-10 items-center justify-center rounded-2xl text-muted-foreground transition hover:bg-white/5 hover:text-foreground"
-              title="Voice"
-            >
-              <Mic className="h-4.5 w-4.5" />
-            </button>
+            {speechSupported && (
+              <button
+                type="button"
+                onClick={toggleMic}
+                className={`flex h-10 w-10 items-center justify-center rounded-2xl transition ${
+                  listening
+                    ? "bg-destructive/20 text-destructive animate-pulse"
+                    : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
+                }`}
+                title={listening ? "Stop" : "Voice input"}
+              >
+                <Mic className="h-4.5 w-4.5" />
+              </button>
+            )}
             {isStreaming ? (
               <motion.button
                 whileTap={{ scale: 0.94 }}
@@ -89,9 +171,7 @@ export function PromptDock({
                 onClick={submit}
                 disabled={!canSend}
                 className={`flex h-10 w-10 items-center justify-center rounded-2xl transition ${
-                  canSend
-                    ? "bg-neon-gradient text-primary-foreground"
-                    : "bg-white/5 text-muted-foreground/60"
+                  canSend ? "bg-neon-gradient text-primary-foreground" : "bg-white/5 text-muted-foreground/60"
                 }`}
                 title="Send"
               >
