@@ -1,9 +1,10 @@
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { Diamond, LogOut, MessageSquare, Plus, Trash2, User } from "lucide-react";
+import { Diamond, LogOut, MessageSquare, Plus, Shield, Trash2, User } from "lucide-react";
 import type { ChatThread } from "@/lib/chat-storage";
 import type { Profile } from "@/lib/auth";
 import type { Mode } from "@/lib/modes-store";
+import { useAuth } from "@/lib/auth";
 import { MhnLogo } from "./mhn-logo";
 
 interface SidebarProps {
