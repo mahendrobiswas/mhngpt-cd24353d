@@ -43,11 +43,10 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.length, isLoading]);
 
-  const send = async (text?: string) => {
-    const prompt = (text ?? input).trim();
+  const send = async (text?: string, imageDataUrl?: string) => {
+    const prompt = (text ?? input).trim() || (imageDataUrl ? "এই ছবিটা বিশ্লেষণ করো" : "");
     if (!prompt || isLoading) return;
 
-    // free limit gate
     if (!profile && freeCount >= FREE_LIMIT) {
       setShowLogin("Free limit reached! Login to continue chatting for free.");
       return;
@@ -59,7 +58,10 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
 
     let activeId = threadId ?? onCreateThread();
 
-    const userMsg: ChatMessage = { id: newId(), role: "user", content: prompt, createdAt: Date.now() };
+    const userMsg: ChatMessage = {
+      id: newId(), role: "user", content: prompt,
+      imageUrl: imageDataUrl, createdAt: Date.now(),
+    };
     appendMessage(activeId, userMsg);
     setInput("");
     setIsLoading(true);
@@ -73,6 +75,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
           prompt,
           systemPrompt: activeMode?.system_prompt,
           history,
+          imageDataUrl,
         },
       });
       const answer = res.error || !res.response
