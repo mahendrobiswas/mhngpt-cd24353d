@@ -160,7 +160,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
       <PromptDock
         value={input}
         onChange={setInput}
-        onSubmit={() => send()}
+        onSubmit={(img) => send(undefined, img)}
         onStop={stop}
         isStreaming={isLoading}
       />
