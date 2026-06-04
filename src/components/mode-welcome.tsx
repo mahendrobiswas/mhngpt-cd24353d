@@ -51,8 +51,12 @@ export function ModeWelcome({ mode, userName, onPick }: ModeWelcomeProps) {
     <div className="flex min-h-full flex-col items-center justify-center px-6 py-12 text-center">
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
+        animate={{ scale: 1, opacity: 1, y: [0, -10, 0] }}
+        transition={{
+          scale: { duration: 0.6, ease: "easeOut" },
+          opacity: { duration: 0.6, ease: "easeOut" },
+          y: { duration: 3.5, repeat: Infinity, ease: "easeInOut", delay: 0.6 },
+        }}
         className="rounded-full p-1 shadow-[0_0_60px_oklch(0.85_0.18_85/0.35)]"
         style={{ background: "linear-gradient(135deg, #c8a876, #8b7355)" }}
       >
