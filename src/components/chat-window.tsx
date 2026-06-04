@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { type ChatMessage, newId } from "@/lib/chat-storage";
 import { useChatStore } from "@/lib/use-chat-store";
 import { useAuth } from "@/lib/auth";
-import { useModes } from "@/lib/modes-store";
+import { useModes, getActiveMode } from "@/lib/modes-store";
 import { FREE_LIMIT, getFreeCount, incFreeCount } from "@/lib/free-limit";
 import { sendMessage } from "@/lib/ai.functions";
 import { MessageBubble } from "./message-bubble";
@@ -70,10 +70,12 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
 
     try {
       const history = messages.slice(-12).map((m) => ({ role: m.role, content: m.content }));
+      // Read freshest active mode at send time (avoids any stale closure)
+      const currentMode = getActiveMode();
       const res = await callAi({
         data: {
           prompt,
-          systemPrompt: activeMode?.system_prompt,
+          systemPrompt: currentMode?.system_prompt,
           history,
           imageDataUrl,
         },
