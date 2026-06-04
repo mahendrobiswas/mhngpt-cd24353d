@@ -11,6 +11,7 @@ import { LoadingScreen } from "./loading-screen";
 import { MhnLogo } from "./mhn-logo";
 import { Sidebar } from "./sidebar";
 import { LoginModal } from "./login-modal";
+import { ThemeToggle } from "./theme-toggle";
 import { GetProModal } from "./get-pro-modal";
 
 interface AppShellProps {
@@ -108,7 +109,7 @@ export function AppShell({ threadId }: AppShellProps) {
             <MhnLogo size={26} />
             <span className="font-display font-bold text-neon-gradient">MHN GPT</span>
           </div>
-          <div className="w-9" />
+          <ThemeToggle compact />
         </header>
         <ChatWindow threadId={threadId} onCreateThread={handleCreateInline} />
       </main>
