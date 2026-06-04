@@ -86,9 +86,69 @@
   --shadow-glow-cyan: 0 0 14px oklch(0.78 0.18 200 / 0.18);
   --shadow-glow-purple: 0 0 14px oklch(0.65 0.25 305 / 0.18);
   --shadow-soft: 0 8px 32px oklch(0 0 0 / 0.4);
+
+  --glass-bg: oklch(0.16 0.008 60 / 0.5);
+  --glass-bg-strong: oklch(0.14 0.008 60 / 0.72);
+  --glass-border: oklch(1 0 0 / 0.07);
+  --glass-border-strong: oklch(1 0 0 / 0.09);
+  --scrollbar-thumb: oklch(1 0 0 / 0.08);
+  --scrollbar-thumb-hover: oklch(1 0 0 / 0.16);
 }
 
-.dark { }
+.dark { color-scheme: dark; }
+
+.light {
+  color-scheme: light;
+
+  --background: oklch(0.985 0.005 250);
+  --foreground: oklch(0.18 0.02 270);
+
+  --card: oklch(1 0 0 / 0.7);
+  --card-foreground: oklch(0.18 0.02 270);
+
+  --popover: oklch(0.99 0.005 250);
+  --popover-foreground: oklch(0.18 0.02 270);
+
+  --primary: oklch(0.6 0.18 235);
+  --primary-foreground: oklch(0.99 0.005 250);
+
+  --secondary: oklch(0.95 0.01 260);
+  --secondary-foreground: oklch(0.2 0.02 270);
+
+  --muted: oklch(0.94 0.01 260);
+  --muted-foreground: oklch(0.45 0.02 270);
+
+  --accent: oklch(0.58 0.2 305);
+  --accent-foreground: oklch(0.99 0.005 250);
+
+  --destructive: oklch(0.58 0.22 25);
+  --destructive-foreground: oklch(0.99 0.005 250);
+
+  --border: oklch(0.2 0.02 270 / 0.1);
+  --input: oklch(0.2 0.02 270 / 0.08);
+  --ring: oklch(0.6 0.18 235);
+
+  --neon-cyan: oklch(0.65 0.16 220);
+  --neon-purple: oklch(0.58 0.2 305);
+  --neon-pink: oklch(0.66 0.2 350);
+
+  --gradient-neon: linear-gradient(135deg, oklch(0.6 0.18 235) 0%, oklch(0.58 0.2 305) 100%);
+  --gradient-aurora:
+    radial-gradient(ellipse 80% 60% at 20% 10%, oklch(0.58 0.2 305 / 0.16), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 80% 80%, oklch(0.6 0.18 235 / 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 50% 50%, oklch(0.66 0.2 350 / 0.1), transparent 70%);
+
+  --shadow-glow-cyan: 0 0 14px oklch(0.6 0.18 235 / 0.22);
+  --shadow-glow-purple: 0 0 14px oklch(0.58 0.2 305 / 0.2);
+  --shadow-soft: 0 8px 32px oklch(0.3 0.05 270 / 0.12);
+
+  --glass-bg: oklch(1 0 0 / 0.65);
+  --glass-bg-strong: oklch(1 0 0 / 0.82);
+  --glass-border: oklch(0.2 0.02 270 / 0.08);
+  --glass-border-strong: oklch(0.2 0.02 270 / 0.1);
+  --scrollbar-thumb: oklch(0.2 0.02 270 / 0.15);
+  --scrollbar-thumb-hover: oklch(0.2 0.02 270 / 0.28);
+}
 
 @layer base {
   * { border-color: var(--color-border); }
