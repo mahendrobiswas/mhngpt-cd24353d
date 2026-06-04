@@ -44,54 +44,48 @@
 :root {
   --radius: 1.25rem;
 
-  /* Deep matte black */
-  --background: oklch(0.11 0.005 60);
-  --foreground: oklch(0.96 0.012 80);
+  /* Deep obsidian */
+  --background: oklch(0.13 0.02 270);
+  --foreground: oklch(0.97 0.01 270);
 
-  --card: oklch(0.16 0.008 60 / 0.55);
-  --card-foreground: oklch(0.96 0.012 80);
+  --card: oklch(0.18 0.025 270 / 0.6);
+  --card-foreground: oklch(0.97 0.01 270);
 
-  --popover: oklch(0.14 0.008 60);
-  --popover-foreground: oklch(0.96 0.012 80);
+  --popover: oklch(0.16 0.025 270);
+  --popover-foreground: oklch(0.97 0.01 270);
 
-  /* Soft gold primary */
-  --primary: oklch(0.82 0.11 80);
-  --primary-foreground: oklch(0.12 0.01 60);
+  --primary: oklch(0.78 0.18 200);
+  --primary-foreground: oklch(0.12 0.02 270);
 
-  --secondary: oklch(0.2 0.01 60);
-  --secondary-foreground: oklch(0.96 0.012 80);
+  --secondary: oklch(0.22 0.03 270);
+  --secondary-foreground: oklch(0.97 0.01 270);
 
-  --muted: oklch(0.2 0.01 60);
-  --muted-foreground: oklch(0.68 0.02 70);
+  --muted: oklch(0.22 0.03 270);
+  --muted-foreground: oklch(0.68 0.03 270);
 
-  /* Muted orange accent */
-  --accent: oklch(0.72 0.13 50);
-  --accent-foreground: oklch(0.12 0.01 60);
+  --accent: oklch(0.65 0.22 305);
+  --accent-foreground: oklch(0.98 0.01 270);
 
-  --destructive: oklch(0.62 0.2 25);
-  --destructive-foreground: oklch(0.98 0.01 60);
+  --destructive: oklch(0.62 0.23 25);
+  --destructive-foreground: oklch(0.98 0.01 270);
 
-  --border: oklch(1 0 0 / 0.07);
-  --input: oklch(1 0 0 / 0.09);
-  --ring: oklch(0.82 0.11 80);
+  --border: oklch(1 0 0 / 0.08);
+  --input: oklch(1 0 0 / 0.1);
+  --ring: oklch(0.78 0.18 200);
 
-  /* Warm luxury accents (kept variable names for compat) */
-  --neon-cyan: oklch(0.88 0.06 85);    /* warm beige */
-  --neon-purple: oklch(0.82 0.11 80);  /* soft gold */
-  --neon-pink: oklch(0.72 0.14 50);    /* muted orange */
+  --neon-cyan: oklch(0.82 0.18 200);
+  --neon-purple: oklch(0.65 0.25 305);
+  --neon-pink: oklch(0.72 0.24 350);
 
-  --gradient-neon: linear-gradient(135deg,
-    oklch(0.88 0.06 85) 0%,
-    oklch(0.82 0.11 80) 50%,
-    oklch(0.72 0.14 50) 100%);
+  --gradient-neon: linear-gradient(135deg, oklch(0.78 0.18 200) 0%, oklch(0.65 0.25 305) 100%);
   --gradient-aurora:
-    radial-gradient(ellipse 80% 60% at 20% 10%, oklch(0.72 0.14 50 / 0.18), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 80% 80%, oklch(0.82 0.11 80 / 0.16), transparent 60%),
-    radial-gradient(ellipse 60% 40% at 50% 50%, oklch(0.88 0.06 85 / 0.08), transparent 70%);
+    radial-gradient(ellipse 80% 60% at 20% 10%, oklch(0.65 0.25 305 / 0.25), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 80% 80%, oklch(0.78 0.18 200 / 0.22), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 50% 50%, oklch(0.72 0.24 350 / 0.12), transparent 70%);
 
-  --shadow-glow-cyan: 0 0 18px oklch(0.88 0.06 85 / 0.2);
-  --shadow-glow-purple: 0 0 18px oklch(0.82 0.11 80 / 0.22);
-  --shadow-soft: 0 8px 32px oklch(0 0 0 / 0.45);
+  --shadow-glow-cyan: 0 0 14px oklch(0.78 0.18 200 / 0.18);
+  --shadow-glow-purple: 0 0 14px oklch(0.65 0.25 305 / 0.18);
+  --shadow-soft: 0 8px 32px oklch(0 0 0 / 0.4);
 }
 
 .dark { }
