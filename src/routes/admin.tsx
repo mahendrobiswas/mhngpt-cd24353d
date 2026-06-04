@@ -274,7 +274,7 @@ function ModesTab() {
   const list = useServerFn(adminListModes);
   const reload = async () => {
     try {
-      const { modes } = await list({ data: undefined as never });
+      const { modes } = await list();
       setModes((modes as M[]) ?? []);
     } catch (e) { toast.error((e as Error).message); }
   };
