@@ -6,6 +6,7 @@ import type { Profile } from "@/lib/auth";
 import type { Mode } from "@/lib/modes-store";
 import { useAuth } from "@/lib/auth";
 import { MhnLogo } from "./mhn-logo";
+import { ThemeToggle } from "./theme-toggle";
 
 interface SidebarProps {
   threads: ChatThread[];
