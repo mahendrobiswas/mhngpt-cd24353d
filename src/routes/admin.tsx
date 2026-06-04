@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import {
   adminGetStats, adminGetUsers, adminUpdateUser, adminDeleteUser,
-  adminUpsertMode, adminDeleteMode,
+  adminUpsertMode, adminDeleteMode, adminListModes,
   adminUpsertKnowledge, adminDeleteKnowledge,
   adminSetSetting,
 } from "@/lib/admin.functions";
@@ -271,9 +271,12 @@ function ModesTab() {
   const [editing, setEditing] = useState<Partial<M> | null>(null);
   const ups = useServerFn(adminUpsertMode);
   const del = useServerFn(adminDeleteMode);
+  const list = useServerFn(adminListModes);
   const reload = async () => {
-    const { data } = await supabase.from("modes").select("*").order("order", { ascending: true });
-    setModes((data as M[]) ?? []);
+    try {
+      const { modes } = await list({ data: undefined as never });
+      setModes((modes as M[]) ?? []);
+    } catch (e) { toast.error((e as Error).message); }
   };
   useEffect(() => { reload(); }, []);
   const save = async () => {
