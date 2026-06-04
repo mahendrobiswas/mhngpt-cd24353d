@@ -23,7 +23,7 @@ interface ChatWindowProps {
 
 export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
   const { userName, getThread, appendMessage } = useChatStore();
-  const { profile } = useAuth();
+  const { profile, proSystemEnabled } = useAuth();
   const { active: activeMode } = useModes();
   const callAi = useServerFn(sendMessage);
   const [input, setInput] = useState("");
@@ -110,7 +110,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
               <span className="font-medium text-foreground/90">{activeMode.name}</span>
             </>
           )}
-          {profile?.is_pro && (
+          {profile?.is_pro && proSystemEnabled && (
             <span className="ml-2 flex items-center gap-1 rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
               <Diamond className="h-2.5 w-2.5" /> PRO
             </span>
@@ -122,7 +122,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
               {freeCount} / {FREE_LIMIT} free messages used
             </span>
           )}
-          {!profile?.is_pro && (
+          {proSystemEnabled && !profile?.is_pro && (
             <button
               onClick={() => setShowPro(true)}
               className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-600 px-3 py-1.5 text-xs font-bold text-black shadow-[0_4px_16px_oklch(0.85_0.18_85/0.35)]"
