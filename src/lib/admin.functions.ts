@@ -111,6 +111,19 @@ export const adminDeleteUser = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminListModes = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await ensureAdmin(context.userId, context.claims?.email as string | undefined);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("modes")
+      .select("*")
+      .order("order", { ascending: true });
+    if (error) throw new Error(error.message);
+    return { modes: data ?? [] };
+  });
+
 export const adminUpsertMode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({
