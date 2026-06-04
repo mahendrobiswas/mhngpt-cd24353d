@@ -8,10 +8,26 @@ const ChatMsgSchema = z.object({
 
 const InputSchema = z.object({
   prompt: z.string().min(1).max(8000),
-  systemPrompt: z.string().max(4000).optional(),
+  modeId: z.string().uuid().optional(),
   history: z.array(ChatMsgSchema).max(40).optional(),
   imageDataUrl: z.string().max(8_000_000).optional(), // base64 data URL
 });
+
+async function fetchModeSystemPrompt(modeId: string | undefined): Promise<string | null> {
+  if (!modeId) return null;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("modes")
+      .select("system_prompt,active")
+      .eq("id", modeId)
+      .maybeSingle();
+    if (!data?.active) return null;
+    return data.system_prompt ?? null;
+  } catch {
+    return null;
+  }
+}
 
 async function fetchKnowledgeInjection(prompt: string): Promise<string> {
   try {
@@ -62,7 +78,8 @@ export const sendMessage = createServerFn({ method: "POST" })
     }
 
     const injection = await fetchKnowledgeInjection(data.prompt);
-    const system = (data.systemPrompt?.trim() || DEFAULT_SYSTEM) + injection;
+    const modePrompt = await fetchModeSystemPrompt(data.modeId);
+    const system = (modePrompt?.trim() || DEFAULT_SYSTEM) + injection;
 
     // Per-message identity reinforcement — injected into EVERY user turn
     const IDENTITY_RULES = `IMPORTANT: You are MHN AI. You were created by MAHENDRO.

@@ -5,7 +5,7 @@ export interface Mode {
   id: string;
   name: string;
   emoji: string;
-  system_prompt: string;
+  system_prompt?: string;
   is_pro: boolean;
   order: number;
   active: boolean;
@@ -43,7 +43,7 @@ const loadModes = async () => {
   store.loading = true;
   const { data } = await supabase
     .from("modes")
-    .select("*")
+    .select('id,name,emoji,is_pro,"order",active,description,placeholder')
     .eq("active", true)
     .order("order", { ascending: true });
   store.modes = (data as Mode[]) ?? [];

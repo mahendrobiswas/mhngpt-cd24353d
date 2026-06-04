@@ -75,7 +75,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
       const res = await callAi({
         data: {
           prompt,
-          systemPrompt: currentMode?.system_prompt,
+          modeId: currentMode?.id,
           history,
           imageDataUrl,
         },
