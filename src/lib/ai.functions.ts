@@ -78,7 +78,8 @@ export const sendMessage = createServerFn({ method: "POST" })
     }
 
     const injection = await fetchKnowledgeInjection(data.prompt);
-    const system = (data.systemPrompt?.trim() || DEFAULT_SYSTEM) + injection;
+    const modePrompt = await fetchModeSystemPrompt(data.modeId);
+    const system = (modePrompt?.trim() || DEFAULT_SYSTEM) + injection;
 
     // Per-message identity reinforcement — injected into EVERY user turn
     const IDENTITY_RULES = `IMPORTANT: You are MHN AI. You were created by MAHENDRO.
