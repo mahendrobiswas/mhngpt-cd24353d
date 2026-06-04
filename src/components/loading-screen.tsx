@@ -100,6 +100,16 @@ export function LoadingScreen() {
         ))}
       </div>
 
+      {/* Credit */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 1.6, duration: 0.8, ease: "easeOut" }}
+        className="mt-6 text-[0.7rem] font-sans uppercase tracking-[0.4em] text-muted-foreground/70"
+      >
+        By MAHENDRO
+      </motion.div>
+
       {/* Subtle loading dots */}
       <motion.div
         initial={{ opacity: 0 }}
