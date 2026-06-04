@@ -109,7 +109,7 @@ export function AppShell({ threadId }: AppShellProps) {
             <MhnLogo size={26} />
             <span className="font-display font-bold text-neon-gradient">MHN GPT</span>
           </div>
-          <div className="w-9" />
+          <ThemeToggle compact />
         </header>
         <ChatWindow threadId={threadId} onCreateThread={handleCreateInline} />
       </main>
