@@ -15,27 +15,44 @@ export interface Mode {
 
 const ACTIVE_MODE_KEY = "mhn-gpt::active-mode";
 
-export function useModes() {
-  const [modes, setModes] = useState<Mode[]>([]);
-  const [activeId, setActiveIdState] = useState<string | null>(null);
+// Global shared state so all useModes() consumers stay in sync
+let _modes: Mode[] = [];
+let _activeId: string | null =
+  typeof window !== "undefined" ? localStorage.getItem(ACTIVE_MODE_KEY) : null;
+const listeners = new Set<() => void>();
 
-  const reload = async () => {
-    const { data } = await supabase.from("modes").select("*").eq("active", true).order("order", { ascending: true });
-    setModes((data as Mode[]) ?? []);
-  };
+const notify = () => listeners.forEach((l) => l());
+
+const loadModes = async () => {
+  const { data } = await supabase
+    .from("modes")
+    .select("*")
+    .eq("active", true)
+    .order("order", { ascending: true });
+  _modes = (data as Mode[]) ?? [];
+  notify();
+};
+
+export function useModes() {
+  const [, force] = useState(0);
 
   useEffect(() => {
-    reload();
-    if (typeof window !== "undefined") {
-      setActiveIdState(localStorage.getItem(ACTIVE_MODE_KEY));
-    }
+    const l = () => force((n) => n + 1);
+    listeners.add(l);
+    if (_modes.length === 0) loadModes();
+    return () => {
+      listeners.delete(l);
+    };
   }, []);
 
   const setActive = (id: string) => {
-    setActiveIdState(id);
+    _activeId = id;
     if (typeof window !== "undefined") localStorage.setItem(ACTIVE_MODE_KEY, id);
+    notify();
   };
 
-  const active = modes.find((m) => m.id === activeId) ?? modes[0] ?? null;
-  return { modes, active, setActive, reload };
+  const active =
+    _modes.find((m) => m.id === _activeId) ?? _modes[0] ?? null;
+
+  return { modes: _modes, active, setActive, reload: loadModes };
 }
