@@ -71,17 +71,19 @@ function AdminConsole() {
   return (
     <div className="relative min-h-screen">
       <AuroraBackground />
-      <header className="border-b border-border/40 glass-strong px-4 md:px-6 py-3 flex items-center gap-3 flex-wrap">
-        <Link to="/" className="rounded-lg p-2 hover:bg-white/5"><ArrowLeft className="h-4 w-4" /></Link>
-        <MhnLogo size={32} />
-        <div className="min-w-0">
-          <p className="font-display text-base md:text-lg font-bold text-neon-gradient leading-none truncate">MHN GPT — Admin</p>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mt-0.5">Control center</p>
+      <header className="border-b border-border/40 glass-strong sticky top-0 z-30">
+        <div className="px-3 md:px-6 py-3 flex items-center gap-2 md:gap-3">
+          <Link to="/" className="rounded-lg p-2 hover:bg-white/5 shrink-0"><ArrowLeft className="h-4 w-4" /></Link>
+          <MhnLogo size={28} />
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-sm md:text-lg font-bold text-neon-gradient leading-none truncate">MHN GPT — Admin</p>
+            <p className="text-[9px] md:text-[10px] uppercase tracking-wider text-muted-foreground/70 mt-0.5">Control center</p>
+          </div>
         </div>
-        <nav className="ml-auto flex gap-1 overflow-x-auto">
+        <nav className="flex gap-1 overflow-x-auto px-3 md:px-6 pb-2">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => setTab(id)}
-              className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${tab === id ? "bg-neon-gradient text-primary-foreground" : "text-muted-foreground hover:bg-white/5"}`}>
+              className={`relative flex items-center gap-1.5 rounded-lg px-2.5 md:px-3 py-1.5 text-[11px] md:text-xs font-semibold whitespace-nowrap transition shrink-0 ${tab === id ? "bg-neon-gradient text-primary-foreground" : "text-muted-foreground hover:bg-white/5"}`}>
               <Icon className="h-3.5 w-3.5" />{label}
               {id === "pro" && pending > 0 && (
                 <span className="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{pending}</span>
@@ -90,7 +92,7 @@ function AdminConsole() {
           ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl p-4 md:p-6">
+      <main className="mx-auto max-w-6xl p-3 md:p-6">
         {tab === "stats" && <StatsTab />}
         {tab === "users" && <UsersTab onChanged={() => getPending().then((r) => setPending(r.count))} />}
         {tab === "pro" && <ProRequestsTab onChanged={() => getPending().then((r) => setPending(r.count))} />}
