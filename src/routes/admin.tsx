@@ -71,17 +71,19 @@ function AdminConsole() {
   return (
     <div className="relative min-h-screen">
       <AuroraBackground />
-      <header className="border-b border-border/40 glass-strong px-4 md:px-6 py-3 flex items-center gap-3 flex-wrap">
-        <Link to="/" className="rounded-lg p-2 hover:bg-white/5"><ArrowLeft className="h-4 w-4" /></Link>
-        <MhnLogo size={32} />
-        <div className="min-w-0">
-          <p className="font-display text-base md:text-lg font-bold text-neon-gradient leading-none truncate">MHN GPT — Admin</p>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mt-0.5">Control center</p>
+      <header className="border-b border-border/40 glass-strong sticky top-0 z-30">
+        <div className="px-3 md:px-6 py-3 flex items-center gap-2 md:gap-3">
+          <Link to="/" className="rounded-lg p-2 hover:bg-white/5 shrink-0"><ArrowLeft className="h-4 w-4" /></Link>
+          <MhnLogo size={28} />
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-sm md:text-lg font-bold text-neon-gradient leading-none truncate">MHN GPT — Admin</p>
+            <p className="text-[9px] md:text-[10px] uppercase tracking-wider text-muted-foreground/70 mt-0.5">Control center</p>
+          </div>
         </div>
-        <nav className="ml-auto flex gap-1 overflow-x-auto">
+        <nav className="flex gap-1 overflow-x-auto px-3 md:px-6 pb-2">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => setTab(id)}
-              className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${tab === id ? "bg-neon-gradient text-primary-foreground" : "text-muted-foreground hover:bg-white/5"}`}>
+              className={`relative flex items-center gap-1.5 rounded-lg px-2.5 md:px-3 py-1.5 text-[11px] md:text-xs font-semibold whitespace-nowrap transition shrink-0 ${tab === id ? "bg-neon-gradient text-primary-foreground" : "text-muted-foreground hover:bg-white/5"}`}>
               <Icon className="h-3.5 w-3.5" />{label}
               {id === "pro" && pending > 0 && (
                 <span className="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{pending}</span>
@@ -90,7 +92,7 @@ function AdminConsole() {
           ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl p-4 md:p-6">
+      <main className="mx-auto max-w-6xl p-3 md:p-6">
         {tab === "stats" && <StatsTab />}
         {tab === "users" && <UsersTab onChanged={() => getPending().then((r) => setPending(r.count))} />}
         {tab === "pro" && <ProRequestsTab onChanged={() => getPending().then((r) => setPending(r.count))} />}
@@ -367,8 +369,20 @@ function KnowledgeTab() {
 
   return (
     <div className="space-y-4">
+      <div className="glass-strong rounded-2xl p-4 md:p-5 border-l-4 border-primary">
+        <h2 className="font-bold text-base flex items-center gap-2"><MessageSquare className="h-4 w-4 text-primary" /> AI Knowledge Box — তথ্য যোগ করো</h2>
+        <p className="text-xs md:text-sm text-muted-foreground mt-2 leading-relaxed">
+          এখানে যেকোনো তথ্য যোগ করো — AI সেই তথ্য মনে রাখবে এবং প্রাসঙ্গিক প্রশ্ন এলে ব্যবহার করবে।
+        </p>
+        <ul className="text-[11px] md:text-xs text-muted-foreground/90 mt-2 space-y-1 list-disc pl-5">
+          <li><b className="text-foreground">Title</b> — তথ্যটি কীসের বিষয়ে (যেমন: "MAHENDRO সম্পর্কে")</li>
+          <li><b className="text-foreground">Keywords</b> — কোন কোন শব্দ ব্যবহারকারী জিজ্ঞেস করলে এই তথ্য ব্যবহার হবে। কমা দিয়ে আলাদা করো (যেমন: <span className="font-mono">MAHENDRO, মাহেন্দ্র, founder, creator</span>)</li>
+          <li><b className="text-foreground">Content</b> — আসল তথ্য বা উত্তর যা AI দেবে। বিস্তারিত লেখো, AI সরাসরি এটা থেকে উত্তর তৈরি করবে।</li>
+          <li><b className="text-foreground">Priority</b> — High = সবচেয়ে গুরুত্বপূর্ণ, আগে ব্যবহার হবে।</li>
+        </ul>
+      </div>
       <button onClick={() => setEditing({ priority: "medium" })} className="flex items-center gap-2 rounded-xl bg-neon-gradient px-4 py-2 text-sm font-bold text-primary-foreground">
-        <Plus className="h-4 w-4" /> Add knowledge
+        <Plus className="h-4 w-4" /> নতুন তথ্য যোগ করো
       </button>
       <div className="space-y-2">
         {items.map((k) => (
