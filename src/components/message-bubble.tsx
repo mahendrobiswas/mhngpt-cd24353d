@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Check, Copy, User, Volume2, VolumeX } from "lucide-react";
+import { Check, Copy, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/chat-storage";
 import { MarkdownMessage } from "./markdown-message";
@@ -126,6 +126,3 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
     </motion.div>
   );
 }
-
-// Keep User import side-effect-free
-void User;
