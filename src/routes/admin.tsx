@@ -69,7 +69,7 @@ function AdminConsole() {
   }, []);
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative h-screen overflow-y-auto">
       <AuroraBackground />
       <header className="border-b border-border/40 glass-strong sticky top-0 z-30">
         <div className="px-3 md:px-6 py-3 flex items-center gap-2 md:gap-3">

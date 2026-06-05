@@ -65,7 +65,7 @@ export function Sidebar({
         </motion.button>
       </div>
 
-      <div className="px-3">
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3">
         <p className="px-2 text-[11px] uppercase tracking-wider text-muted-foreground/60">Modes</p>
         <div className="mt-2 space-y-1">
           {modes.map((m) => {
@@ -91,50 +91,47 @@ export function Sidebar({
             );
           })}
         </div>
-      </div>
 
-      <div className="px-3 mt-4">
-        <p className="px-2 text-[11px] uppercase tracking-wider text-muted-foreground/60">Recents</p>
+        <p className="px-2 mt-5 text-[11px] uppercase tracking-wider text-muted-foreground/60">Recents</p>
+        <nav className="mt-2 space-y-0.5">
+          <AnimatePresence initial={false}>
+            {threads.length === 0 && (
+              <p className="px-3 py-4 text-center text-xs text-muted-foreground/60">কোনো chat নেই</p>
+            )}
+            {threads.slice(0, 30).map((t) => {
+              const isActive = t.id === activeId;
+              return (
+                <motion.div
+                  key={t.id}
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.2 }}
+                  className="relative group"
+                >
+                  <Link
+                    to="/$threadId" params={{ threadId: t.id }}
+                    className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm transition ${
+                      isActive
+                        ? "bg-white/8 text-foreground shadow-[inset_0_0_0_1px_oklch(0.78_0.18_200/0.35)]"
+                        : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
+                    }`}
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                    <span className="truncate flex-1">{t.title}</span>
+                  </Link>
+                  <button
+                    onClick={(e) => handleDelete(e, t.id)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground/60 opacity-100 md:opacity-0 transition hover:bg-destructive/20 hover:text-destructive group-hover:opacity-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </nav>
       </div>
-
-      <nav className="flex-1 overflow-y-auto px-2 pb-3 mt-1">
-        <AnimatePresence initial={false}>
-          {threads.length === 0 && (
-            <p className="px-3 py-4 text-center text-xs text-muted-foreground/60">কোনো chat নেই</p>
-          )}
-          {threads.slice(0, 10).map((t) => {
-            const isActive = t.id === activeId;
-            return (
-              <motion.div
-                key={t.id}
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.2 }}
-                className="relative group"
-              >
-                <Link
-                  to="/$threadId" params={{ threadId: t.id }}
-                  className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm transition ${
-                    isActive
-                      ? "bg-white/8 text-foreground shadow-[inset_0_0_0_1px_oklch(0.78_0.18_200/0.35)]"
-                      : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
-                  }`}
-                >
-                  <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                  <span className="truncate flex-1">{t.title}</span>
-                </Link>
-                <button
-                  onClick={(e) => handleDelete(e, t.id)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground/60 opacity-0 transition hover:bg-destructive/20 hover:text-destructive group-hover:opacity-100"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </motion.div>
-            );
-          })}
-        </AnimatePresence>
-      </nav>
 
       <div className="border-t border-border/40 p-3 space-y-2">
         <ThemeToggle />
