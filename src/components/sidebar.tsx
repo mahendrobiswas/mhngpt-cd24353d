@@ -166,7 +166,7 @@ export function Sidebar({
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
-            {!profile.is_pro && (
+            {!profile.is_pro && proSystemEnabled && (
               <button onClick={onOpenPro} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400/20 to-amber-600/20 border border-amber-400/30 px-3 py-2 text-xs font-bold text-amber-300 hover:from-amber-400/30 hover:to-amber-600/30">
                 <Diamond className="h-3.5 w-3.5" /> Get PRO
               </button>
