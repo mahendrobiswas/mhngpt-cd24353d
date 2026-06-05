@@ -15,6 +15,7 @@ import { LoginModal } from "./login-modal";
 import { GetProModal } from "./get-pro-modal";
 import { AnnouncementBanner } from "./announcement-banner";
 import { ModeWelcome } from "./mode-welcome";
+import { MhnLogo } from "./mhn-logo";
 
 interface ChatWindowProps {
   threadId: string | null;
@@ -103,33 +104,35 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
     <div className="relative flex h-full flex-1 flex-col">
       <AnnouncementBanner />
 
-      {/* Top bar */}
-      <div className="flex items-center justify-between border-b border-border/40 px-4 py-2.5">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {activeMode && (
+      {/* Top bar — minimal, Claude/Perplexity-style */}
+      <div className="flex items-center justify-between border-b border-border/40 px-4 md:px-6 py-3 backdrop-blur-sm">
+        <div className="flex items-center gap-2 text-sm min-w-0">
+          {activeMode ? (
             <>
-              <span>{activeMode.emoji}</span>
-              <span className="font-medium text-foreground/90">{activeMode.name}</span>
+              <span className="text-base">{activeMode.emoji}</span>
+              <span className="font-medium text-foreground/90 truncate">{activeMode.name}</span>
             </>
+          ) : (
+            <span className="text-muted-foreground">MHN GPT</span>
           )}
           {profile?.is_pro && proSystemEnabled && (
-            <span className="ml-2 flex items-center gap-1 rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+            <span className="ml-1 flex items-center gap-1 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-400/20">
               <Diamond className="h-2.5 w-2.5" /> PRO
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {!profile && (
-            <span className="text-[11px] text-muted-foreground/70">
-              {freeCount} / {FREE_LIMIT} free messages used
+            <span className="hidden sm:inline text-[11px] text-muted-foreground/70 tabular-nums">
+              {freeCount} / {FREE_LIMIT} free
             </span>
           )}
           {proSystemEnabled && !profile?.is_pro && (
             <button
               onClick={() => setShowPro(true)}
-              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-600 px-3 py-1.5 text-xs font-bold text-black shadow-[0_4px_16px_oklch(0.85_0.18_85/0.35)]"
+              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-600 px-3 py-1.5 text-xs font-bold text-black shadow-[0_4px_16px_oklch(0.85_0.18_85/0.25)] hover:shadow-[0_6px_20px_oklch(0.85_0.18_85/0.35)] transition-shadow"
             >
-              <Diamond className="h-3 w-3" /> Get Pro
+              <Diamond className="h-3 w-3" /> Upgrade
             </button>
           )}
         </div>
@@ -139,16 +142,22 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         {isEmpty && !isLoading ? (
           <ModeWelcome mode={activeMode} userName={profile?.name ?? userName} onPick={(p) => send(p)} />
         ) : (
-          <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
+          <div className="mx-auto w-full max-w-3xl space-y-8 px-4 md:px-6 py-8 md:py-10">
             <AnimatePresence initial={false}>
               {messages.map((m) => (
                 <MessageBubble key={m.id} message={m} userName={profile?.name ?? userName} />
               ))}
             </AnimatePresence>
             {isLoading && (
-              <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
-                <div className="h-8 w-8 rounded-xl bg-neon-gradient glow-cyan" />
-                <div className="flex items-center rounded-2xl glass px-4 py-3">
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex gap-3 md:gap-4 pt-1"
+              >
+                <div className="shrink-0 pt-0.5">
+                  <MhnLogo size={28} ring={false} />
+                </div>
+                <div className="flex items-center pt-1">
                   <TypingIndicator />
                 </div>
               </motion.div>

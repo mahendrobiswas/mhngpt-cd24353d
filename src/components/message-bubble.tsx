@@ -1,8 +1,9 @@
 import { motion } from "framer-motion";
-import { Copy, Sparkles, User, Volume2, VolumeX } from "lucide-react";
+import { Check, Copy, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/chat-storage";
 import { MarkdownMessage } from "./markdown-message";
+import { MhnLogo } from "./mhn-logo";
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -28,7 +29,6 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
       setSpeaking(false);
       return;
     }
-    // strip markdown for natural speech
     const clean = message.content
       .replace(/```[\s\S]*?```/g, " ")
       .replace(/`([^`]+)`/g, "$1")
@@ -55,65 +55,73 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
     } catch {}
   };
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: isUser ? 30 : -30, y: 8 }}
-      animate={{ opacity: 1, x: 0, y: 0 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className={`flex gap-3 ${isUser ? "flex-row-reverse" : "flex-row"}`}
-    >
-      <div
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-          isUser ? "bg-white/5 text-foreground" : "bg-neon-gradient text-primary-foreground"
-        }`}
+  // ─── USER MESSAGE ─── right-aligned, compact bubble, no avatar
+  if (isUser) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        className="flex justify-end group"
       >
-        {isUser ? <User className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-      </div>
-
-      <div className={`flex max-w-[85%] flex-col gap-1 ${isUser ? "items-end" : "items-start"}`}>
-        <span className="text-[11px] uppercase tracking-wider text-muted-foreground/70 px-1">
-          {isUser ? (userName ?? "You") : "MHN GPT"}
-        </span>
-
-        {message.imageUrl && (
-          <img
-            src={message.imageUrl}
-            alt="attachment"
-            className="max-h-64 rounded-2xl border border-border/60 object-cover"
-          />
-        )}
-
-        {isUser ? (
-          message.content && (
-            <div className="rounded-2xl rounded-tr-sm bg-primary/90 px-4 py-2.5 text-sm text-primary-foreground">
+        <div className="flex max-w-[80%] flex-col items-end gap-1.5">
+          {message.imageUrl && (
+            <img
+              src={message.imageUrl}
+              alt="attachment"
+              className="max-h-72 rounded-2xl border border-border/60 object-cover shadow-soft"
+            />
+          )}
+          {message.content && (
+            <div className="rounded-3xl rounded-tr-md bg-secondary/80 border border-border/40 px-4 py-2.5 text-[0.95rem] text-foreground shadow-sm">
               <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
             </div>
-          )
-        ) : (
-          <>
-            <div className="text-[0.95rem] text-foreground/95 leading-relaxed">
-              <MarkdownMessage content={message.content} />
-            </div>
-            <div className="mt-1 flex items-center gap-1 px-1">
-              <button
-                onClick={speak}
-                className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-white/5 hover:text-foreground"
-                title={speaking ? "Stop reading" : "Read aloud"}
-              >
-                {speaking ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-                {speaking ? "Stop" : "Listen"}
-              </button>
-              <button
-                onClick={copy}
-                className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-white/5 hover:text-foreground"
-                title="Copy"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {copied ? "Copied" : "Copy"}
-              </button>
-            </div>
-          </>
-        )}
+          )}
+        </div>
+      </motion.div>
+    );
+  }
+
+  // ─── ASSISTANT MESSAGE ─── no bubble, refined typography, hover actions
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      className="group flex gap-3 md:gap-4"
+    >
+      <div className="shrink-0 pt-0.5">
+        <MhnLogo size={28} ring={false} />
+      </div>
+
+      <div className="flex-1 min-w-0 space-y-2">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-foreground/90">MHN GPT</span>
+          <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/50">AI</span>
+        </div>
+
+        <div className="text-[0.95rem] text-foreground/95 leading-[1.7]">
+          <MarkdownMessage content={message.content} />
+        </div>
+
+        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200 -ml-1.5">
+          <button
+            onClick={copy}
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition"
+            title="Copy"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+            <span className="font-medium">{copied ? "Copied" : "Copy"}</span>
+          </button>
+          <button
+            onClick={speak}
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition"
+            title={speaking ? "Stop reading" : "Read aloud"}
+          >
+            {speaking ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+            <span className="font-medium">{speaking ? "Stop" : "Listen"}</span>
+          </button>
+        </div>
       </div>
     </motion.div>
   );
