@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS "public can read announcement only" ON public.settings;
+CREATE POLICY "public can read public settings" ON public.settings FOR SELECT TO anon, authenticated USING (key IN ('announcement', 'pro_system_enabled', 'pro_price'));
