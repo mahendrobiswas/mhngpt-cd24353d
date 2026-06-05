@@ -175,20 +175,22 @@ export const adminUpsertKnowledge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({
     id: z.string().uuid().optional(),
-    title: z.string().min(1).max(200),
-    keywords: z.array(z.string().min(1).max(120)).min(1).max(30),
+    title: z.string().max(200).optional().nullable(),
+    keywords: z.array(z.string().min(1).max(120)).max(30).optional(),
     content: z.string().min(1).max(4000),
-    priority: z.enum(["high", "medium", "low"]),
+    priority: z.enum(["high", "medium", "low"]).optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await ensureAdmin(context.userId, context.claims?.email as string | undefined);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const autoTitle = (data.title && data.title.trim()) || data.content.trim().split(/\n|\.|।/)[0].slice(0, 80) || "Untitled";
+    const kws = data.keywords ?? [];
     const row = {
-      title: data.title,
-      keyword: data.keywords[0], // back-compat legacy column
-      keywords: data.keywords,
+      title: autoTitle,
+      keyword: kws[0] ?? null,
+      keywords: kws,
       content: data.content,
-      priority: data.priority,
+      priority: data.priority ?? "medium",
     };
     if (data.id) {
       const { error } = await supabaseAdmin.from("knowledge").update(row).eq("id", data.id);
