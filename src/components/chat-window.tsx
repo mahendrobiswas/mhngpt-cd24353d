@@ -104,33 +104,35 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
     <div className="relative flex h-full flex-1 flex-col">
       <AnnouncementBanner />
 
-      {/* Top bar */}
-      <div className="flex items-center justify-between border-b border-border/40 px-4 py-2.5">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {activeMode && (
+      {/* Top bar — minimal, Claude/Perplexity-style */}
+      <div className="flex items-center justify-between border-b border-border/40 px-4 md:px-6 py-3 backdrop-blur-sm">
+        <div className="flex items-center gap-2 text-sm min-w-0">
+          {activeMode ? (
             <>
-              <span>{activeMode.emoji}</span>
-              <span className="font-medium text-foreground/90">{activeMode.name}</span>
+              <span className="text-base">{activeMode.emoji}</span>
+              <span className="font-medium text-foreground/90 truncate">{activeMode.name}</span>
             </>
+          ) : (
+            <span className="text-muted-foreground">MHN GPT</span>
           )}
           {profile?.is_pro && proSystemEnabled && (
-            <span className="ml-2 flex items-center gap-1 rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+            <span className="ml-1 flex items-center gap-1 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-400/20">
               <Diamond className="h-2.5 w-2.5" /> PRO
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {!profile && (
-            <span className="text-[11px] text-muted-foreground/70">
-              {freeCount} / {FREE_LIMIT} free messages used
+            <span className="hidden sm:inline text-[11px] text-muted-foreground/70 tabular-nums">
+              {freeCount} / {FREE_LIMIT} free
             </span>
           )}
           {proSystemEnabled && !profile?.is_pro && (
             <button
               onClick={() => setShowPro(true)}
-              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-600 px-3 py-1.5 text-xs font-bold text-black shadow-[0_4px_16px_oklch(0.85_0.18_85/0.35)]"
+              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-600 px-3 py-1.5 text-xs font-bold text-black shadow-[0_4px_16px_oklch(0.85_0.18_85/0.25)] hover:shadow-[0_6px_20px_oklch(0.85_0.18_85/0.35)] transition-shadow"
             >
-              <Diamond className="h-3 w-3" /> Get Pro
+              <Diamond className="h-3 w-3" /> Upgrade
             </button>
           )}
         </div>
