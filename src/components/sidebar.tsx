@@ -143,7 +143,7 @@ export function Sidebar({
             <Shield className="h-3.5 w-3.5" /> Admin Panel
           </Link>
         )}
-        {profile?.is_pro && (
+        {profile?.is_pro && proSystemEnabled && (
           <div className="flex items-center gap-1.5 rounded-lg bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-300">
             <Diamond className="h-3 w-3" /> PRO ACTIVE
           </div>
