@@ -369,8 +369,20 @@ function KnowledgeTab() {
 
   return (
     <div className="space-y-4">
+      <div className="glass-strong rounded-2xl p-4 md:p-5 border-l-4 border-primary">
+        <h2 className="font-bold text-base flex items-center gap-2"><MessageSquare className="h-4 w-4 text-primary" /> AI Knowledge Box — তথ্য যোগ করো</h2>
+        <p className="text-xs md:text-sm text-muted-foreground mt-2 leading-relaxed">
+          এখানে যেকোনো তথ্য যোগ করো — AI সেই তথ্য মনে রাখবে এবং প্রাসঙ্গিক প্রশ্ন এলে ব্যবহার করবে।
+        </p>
+        <ul className="text-[11px] md:text-xs text-muted-foreground/90 mt-2 space-y-1 list-disc pl-5">
+          <li><b className="text-foreground">Title</b> — তথ্যটি কীসের বিষয়ে (যেমন: "MAHENDRO সম্পর্কে")</li>
+          <li><b className="text-foreground">Keywords</b> — কোন কোন শব্দ ব্যবহারকারী জিজ্ঞেস করলে এই তথ্য ব্যবহার হবে। কমা দিয়ে আলাদা করো (যেমন: <span className="font-mono">MAHENDRO, মাহেন্দ্র, founder, creator</span>)</li>
+          <li><b className="text-foreground">Content</b> — আসল তথ্য বা উত্তর যা AI দেবে। বিস্তারিত লেখো, AI সরাসরি এটা থেকে উত্তর তৈরি করবে।</li>
+          <li><b className="text-foreground">Priority</b> — High = সবচেয়ে গুরুত্বপূর্ণ, আগে ব্যবহার হবে।</li>
+        </ul>
+      </div>
       <button onClick={() => setEditing({ priority: "medium" })} className="flex items-center gap-2 rounded-xl bg-neon-gradient px-4 py-2 text-sm font-bold text-primary-foreground">
-        <Plus className="h-4 w-4" /> Add knowledge
+        <Plus className="h-4 w-4" /> নতুন তথ্য যোগ করো
       </button>
       <div className="space-y-2">
         {items.map((k) => (
