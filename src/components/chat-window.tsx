@@ -15,6 +15,7 @@ import { LoginModal } from "./login-modal";
 import { GetProModal } from "./get-pro-modal";
 import { AnnouncementBanner } from "./announcement-banner";
 import { ModeWelcome } from "./mode-welcome";
+import { MhnLogo } from "./mhn-logo";
 
 interface ChatWindowProps {
   threadId: string | null;
@@ -139,16 +140,22 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         {isEmpty && !isLoading ? (
           <ModeWelcome mode={activeMode} userName={profile?.name ?? userName} onPick={(p) => send(p)} />
         ) : (
-          <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
+          <div className="mx-auto w-full max-w-3xl space-y-8 px-4 md:px-6 py-8 md:py-10">
             <AnimatePresence initial={false}>
               {messages.map((m) => (
                 <MessageBubble key={m.id} message={m} userName={profile?.name ?? userName} />
               ))}
             </AnimatePresence>
             {isLoading && (
-              <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
-                <div className="h-8 w-8 rounded-xl bg-neon-gradient glow-cyan" />
-                <div className="flex items-center rounded-2xl glass px-4 py-3">
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex gap-3 md:gap-4 pt-1"
+              >
+                <div className="shrink-0 pt-0.5">
+                  <MhnLogo size={28} ring={false} />
+                </div>
+                <div className="flex items-center pt-1">
                   <TypingIndicator />
                 </div>
               </motion.div>
