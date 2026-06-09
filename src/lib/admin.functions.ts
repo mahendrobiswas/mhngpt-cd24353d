@@ -187,7 +187,7 @@ export const adminUpsertKnowledge = createServerFn({ method: "POST" })
     const kws = data.keywords ?? [];
     const row = {
       title: autoTitle,
-      keyword: kws[0] ?? null,
+      keyword: kws[0] ?? "",
       keywords: kws,
       content: data.content,
       priority: data.priority ?? "medium",
