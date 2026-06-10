@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
-import { ArrowUp, Mic, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, AudioLines, Mic, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { LiveVoice } from "./live-voice";
 
 interface PromptDockProps {
   value: string;
