@@ -205,6 +205,7 @@ export function PromptDock({
           MHN GPT can make mistakes. Verify important info.
         </p>
       </div>
+      <LiveVoice open={liveOpen} onClose={() => setLiveOpen(false)} />
     </div>
   );
 }
