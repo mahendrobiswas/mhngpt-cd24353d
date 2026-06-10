@@ -30,6 +30,7 @@ export function PromptDock({
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
