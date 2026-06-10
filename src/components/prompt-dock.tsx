@@ -178,18 +178,25 @@ export function PromptDock({
               >
                 <Square className="h-4 w-4 fill-current" />
               </motion.button>
-            ) : (
+            ) : canSend ? (
               <motion.button
-                whileHover={canSend ? { scale: 1.06 } : {}}
-                whileTap={canSend ? { scale: 0.94 } : {}}
+                whileHover={{ scale: 1.06 }}
+                whileTap={{ scale: 0.94 }}
                 onClick={submit}
-                disabled={!canSend}
-                className={`flex h-10 w-10 items-center justify-center rounded-2xl transition ${
-                  canSend ? "bg-neon-gradient text-primary-foreground" : "bg-white/5 text-muted-foreground/60"
-                }`}
+                className="flex h-10 w-10 items-center justify-center rounded-2xl bg-neon-gradient text-primary-foreground transition"
                 title="Send"
               >
                 <ArrowUp className="h-4.5 w-4.5" />
+              </motion.button>
+            ) : (
+              <motion.button
+                whileHover={{ scale: 1.06 }}
+                whileTap={{ scale: 0.94 }}
+                onClick={() => setLiveOpen(true)}
+                className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-black transition shadow"
+                title="Live voice chat"
+              >
+                <AudioLines className="h-4.5 w-4.5" />
               </motion.button>
             )}
           </div>
