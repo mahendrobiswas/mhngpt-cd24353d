@@ -7,6 +7,7 @@ import type { Mode } from "@/lib/modes-store";
 import { useAuth } from "@/lib/auth";
 import { MhnLogo } from "./mhn-logo";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationBell } from "./notification-bell";
 
 interface SidebarProps {
   threads: ChatThread[];
