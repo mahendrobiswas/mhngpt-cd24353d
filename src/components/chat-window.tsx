@@ -140,7 +140,22 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         {isEmpty && !isLoading ? (
-          <ModeWelcome mode={activeMode} userName={profile?.name ?? userName} onPick={(p) => send(p)} />
+          <div className="flex min-h-full flex-col items-center justify-center px-4 py-8">
+            <div className="w-full max-w-2xl">
+              <ModeWelcome mode={activeMode} userName={profile?.name ?? userName} onPick={(p) => send(p)} />
+              <div className="mt-6">
+                <PromptDock
+                  inline
+                  value={input}
+                  onChange={setInput}
+                  onSubmit={(img) => send(undefined, img)}
+                  onStop={stop}
+                  isStreaming={isLoading}
+                  placeholder={activeMode?.placeholder ?? undefined}
+                />
+              </div>
+            </div>
+          </div>
         ) : (
           <div className="mx-auto w-full max-w-3xl space-y-8 px-4 md:px-6 py-8 md:py-10">
             <AnimatePresence initial={false}>
@@ -166,14 +181,16 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         )}
       </div>
 
-      <PromptDock
-        value={input}
-        onChange={setInput}
-        onSubmit={(img) => send(undefined, img)}
-        onStop={stop}
-        isStreaming={isLoading}
-        placeholder={activeMode?.placeholder ?? undefined}
-      />
+      {!isEmpty && (
+        <PromptDock
+          value={input}
+          onChange={setInput}
+          onSubmit={(img) => send(undefined, img)}
+          onStop={stop}
+          isStreaming={isLoading}
+          placeholder={activeMode?.placeholder ?? undefined}
+        />
+      )}
 
       <LoginModal open={!!showLogin} onClose={() => setShowLogin(null)} reason={showLogin ?? undefined} />
       <GetProModal open={showPro} onClose={() => setShowPro(false)} />
