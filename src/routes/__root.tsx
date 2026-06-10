@@ -37,13 +37,23 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => { reportLovableError(error, { boundary: "tanstack_root_error_component" }); }, [error]);
+  // Auto-recover once per session so a transient hydration/chunk error
+  // doesn't strand the user on the glitch screen (especially in installed PWA).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const flag = "__mhn_auto_recovered__";
+    if (sessionStorage.getItem(flag)) return;
+    sessionStorage.setItem(flag, "1");
+    const t = setTimeout(() => { router.invalidate(); reset(); }, 400);
+    return () => clearTimeout(t);
+  }, [router, reset]);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight">Something glitched</h1>
         <p className="mt-2 text-sm text-muted-foreground">Try again, or head back home.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button onClick={() => { router.invalidate(); reset(); }}
+          <button onClick={() => { sessionStorage.removeItem("__mhn_auto_recovered__"); router.invalidate(); reset(); }}
             className="inline-flex items-center justify-center rounded-xl bg-neon-gradient px-5 py-2.5 text-sm font-semibold text-primary-foreground">
             Try again
           </button>
