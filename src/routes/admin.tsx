@@ -758,3 +758,74 @@ function ProFeaturesTab() {
     </div>
   );
 }
+
+function NotificationsTab() {
+  type N = { id: string; title: string; body: string; created_at: string };
+  const list = useServerFn(adminListNotifications);
+  const create = useServerFn(adminCreateNotification);
+  const del = useServerFn(adminDeleteNotification);
+  const [items, setItems] = useState<N[]>([]);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const load = () => list().then((r) => setItems(r.notifications as N[])).catch((e) => toast.error((e as Error).message));
+  useEffect(() => { load(); }, []);
+
+  const send = async () => {
+    if (!title.trim() || !body.trim()) { toast.error("Title আর message দুটোই লাগবে"); return; }
+    setSending(true);
+    try {
+      await create({ data: { title: title.trim(), body: body.trim() } });
+      toast.success("Notification পাঠানো হয়েছে");
+      setTitle(""); setBody("");
+      load();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setSending(false); }
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Delete this notification?")) return;
+    try { await del({ data: { id } }); load(); } catch (e) { toast.error((e as Error).message); }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="glass-strong rounded-2xl p-5 space-y-3">
+        <h3 className="font-bold flex items-center gap-2"><Send className="h-4 w-4 text-amber-300" /> Send notification to all users</h3>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120}
+          placeholder="Title (e.g. New feature launched!)"
+          className="w-full glass rounded-lg px-3 py-2 text-sm" />
+        <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} rows={4}
+          placeholder="Message body…"
+          className="w-full glass rounded-lg px-3 py-2 text-sm resize-none" />
+        <div className="flex justify-between items-center">
+          <span className="text-[11px] text-muted-foreground">সব logged-in user real-time এ পাবে</span>
+          <button onClick={send} disabled={sending}
+            className="rounded-lg bg-neon-gradient px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">
+            {sending ? "Sending…" : "Send"}
+          </button>
+        </div>
+      </div>
+
+      <div className="glass-strong rounded-2xl p-5">
+        <h3 className="font-bold mb-3">Recent notifications</h3>
+        {!items.length && <p className="text-xs text-muted-foreground">No notifications sent yet.</p>}
+        <div className="space-y-2">
+          {items.map((n) => (
+            <div key={n.id} className="glass rounded-xl p-3 flex items-start gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm truncate">{n.title}</p>
+                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>
+                <p className="text-[10px] text-muted-foreground/70 mt-1">{new Date(n.created_at).toLocaleString()}</p>
+              </div>
+              <button onClick={() => remove(n.id)} className="rounded-lg p-2 text-rose-400 hover:bg-rose-500/10">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
