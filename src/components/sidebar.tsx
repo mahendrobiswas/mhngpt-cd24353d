@@ -7,6 +7,7 @@ import type { Mode } from "@/lib/modes-store";
 import { useAuth } from "@/lib/auth";
 import { MhnLogo } from "./mhn-logo";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationBell } from "./notification-bell";
 
 interface SidebarProps {
   threads: ChatThread[];
@@ -134,7 +135,10 @@ export function Sidebar({
       </div>
 
       <div className="border-t border-border/40 p-3 space-y-2">
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <div className="flex-1"><ThemeToggle /></div>
+          <NotificationBell />
+        </div>
         {isAdmin && (
           <Link to="/admin" className="flex w-full items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500/15 to-amber-700/15 border border-amber-400/30 px-3 py-2 text-xs font-bold text-amber-200 hover:from-amber-500/25 hover:to-amber-700/25">
             <Shield className="h-3.5 w-3.5" /> Admin Panel

@@ -13,6 +13,7 @@ import { Sidebar } from "./sidebar";
 import { LoginModal } from "./login-modal";
 import { ThemeToggle } from "./theme-toggle";
 import { GetProModal } from "./get-pro-modal";
+import { NotificationBell } from "./notification-bell";
 
 interface AppShellProps {
   threadId: string | null;
@@ -109,7 +110,10 @@ export function AppShell({ threadId }: AppShellProps) {
             <MhnLogo size={26} />
             <span className="font-display font-bold text-neon-gradient">MHN GPT</span>
           </div>
-          <ThemeToggle compact />
+          <div className="flex items-center gap-1">
+            <NotificationBell />
+            <ThemeToggle compact />
+          </div>
         </header>
         <ChatWindow threadId={threadId} onCreateThread={handleCreateInline} />
       </main>
