@@ -102,6 +102,7 @@ function AdminConsole() {
         {tab === "proFeatures" && <ProFeaturesTab />}
         {tab === "modes" && <ModesTab />}
         {tab === "knowledge" && <KnowledgeTab />}
+        {tab === "notifications" && <NotificationsTab />}
         {tab === "announce" && <AnnounceTab />}
         {tab === "settings" && <SettingsTab />}
       </main>
