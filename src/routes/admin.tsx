@@ -46,7 +46,7 @@ function AdminPage() {
   return <AdminConsole />;
 }
 
-type Tab = "stats" | "users" | "pro" | "proFeatures" | "modes" | "knowledge" | "announce" | "settings";
+type Tab = "stats" | "users" | "pro" | "proFeatures" | "modes" | "knowledge" | "notifications" | "announce" | "settings";
 
 const TABS: { id: Tab; label: string; icon: typeof BarChart3 }[] = [
   { id: "stats", label: "Dashboard", icon: BarChart3 },
@@ -55,6 +55,7 @@ const TABS: { id: Tab; label: string; icon: typeof BarChart3 }[] = [
   { id: "proFeatures", label: "PRO System", icon: Diamond },
   { id: "modes", label: "Modes", icon: Sparkles },
   { id: "knowledge", label: "Knowledge", icon: MessageSquare },
+  { id: "notifications", label: "Notifications", icon: Bell },
   { id: "announce", label: "Banner", icon: Diamond },
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
