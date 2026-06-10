@@ -1,4 +1,4 @@
-import { createFileRoute, useParams } from "@tanstack/react-router";
+import { Navigate, createFileRoute, useParams } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
 
 export const Route = createFileRoute("/$threadId")({
@@ -9,5 +9,6 @@ export const Route = createFileRoute("/$threadId")({
 
 function ThreadPage() {
   const { threadId } = useParams({ from: "/$threadId" });
+  if (threadId === "index") return <Navigate to="/" replace />;
   return <AppShell key={threadId} threadId={threadId} />;
 }

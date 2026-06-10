@@ -37,28 +37,45 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => { reportLovableError(error, { boundary: "tanstack_root_error_component" }); }, [error]);
-  // Auto-recover once per session so a transient hydration/chunk error
-  // doesn't strand the user on the glitch screen (especially in installed PWA).
+
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const flag = "__mhn_auto_recovered__";
-    if (sessionStorage.getItem(flag)) return;
-    sessionStorage.setItem(flag, "1");
-    const t = setTimeout(() => { router.invalidate(); reset(); }, 400);
+    const key = `__mhn_recovered__:${error.name}:${error.message}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+
+    const t = setTimeout(async () => {
+      await router.invalidate().catch(() => undefined);
+      reset();
+      if (/chunk|module|import|loading|failed/i.test(`${error.name} ${error.message}`)) {
+        window.location.reload();
+      }
+    }, 350);
     return () => clearTimeout(t);
-  }, [router, reset]);
+  }, [error, router, reset]);
+
+  const retry = async () => {
+    if (typeof window !== "undefined") {
+      Object.keys(sessionStorage)
+        .filter((key) => key.startsWith("__mhn_recovered__:"))
+        .forEach((key) => sessionStorage.removeItem(key));
+    }
+    await router.invalidate().catch(() => undefined);
+    reset();
+  };
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight">Something glitched</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Try again, or head back home.</p>
+        <h1 className="text-xl font-semibold tracking-tight">একটু সমস্যা হয়েছে</h1>
+        <p className="mt-2 text-sm text-muted-foreground">অ্যাপটি নিজে থেকেই আবার চেষ্টা করছে। না হলে আবার চেষ্টা করুন।</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button onClick={() => { sessionStorage.removeItem("__mhn_auto_recovered__"); router.invalidate(); reset(); }}
+          <button onClick={retry}
             className="inline-flex items-center justify-center rounded-xl bg-neon-gradient px-5 py-2.5 text-sm font-semibold text-primary-foreground">
-            Try again
+            আবার চেষ্টা করুন
           </button>
           <a href="/" className="inline-flex items-center justify-center rounded-xl border border-border bg-background px-5 py-2.5 text-sm font-medium text-foreground hover:bg-accent/20">
-            Go home
+            হোমে যান
           </a>
         </div>
       </div>
