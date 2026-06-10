@@ -18,31 +18,67 @@ const USER_KEY = "mhn-gpt::user-name";
 
 const isBrowser = () => typeof window !== "undefined";
 
+const isChatMessage = (value: unknown): value is ChatMessage => {
+  if (!value || typeof value !== "object") return false;
+  const msg = value as Partial<ChatMessage>;
+  return (
+    typeof msg.id === "string" &&
+    (msg.role === "user" || msg.role === "assistant") &&
+    typeof msg.content === "string" &&
+    typeof msg.createdAt === "number"
+  );
+};
+
+const sanitizeThreads = (value: unknown): ChatThread[] => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((thread): thread is Partial<ChatThread> => !!thread && typeof thread === "object")
+    .map((thread) => ({
+      id: typeof thread.id === "string" ? thread.id : "",
+      title: typeof thread.title === "string" && thread.title.trim() ? thread.title : "New chat",
+      updatedAt: typeof thread.updatedAt === "number" ? thread.updatedAt : Date.now(),
+      messages: Array.isArray(thread.messages) ? thread.messages.filter(isChatMessage) : [],
+    }))
+    .filter((thread) => thread.id);
+};
+
 export const loadThreads = (): ChatThread[] => {
   if (!isBrowser()) return [];
   try {
     const raw = localStorage.getItem(THREADS_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as ChatThread[];
-    return Array.isArray(parsed) ? parsed : [];
+    return sanitizeThreads(JSON.parse(raw));
   } catch {
+    localStorage.removeItem(THREADS_KEY);
     return [];
   }
 };
 
 export const saveThreads = (threads: ChatThread[]) => {
   if (!isBrowser()) return;
-  localStorage.setItem(THREADS_KEY, JSON.stringify(threads));
+  try {
+    localStorage.setItem(THREADS_KEY, JSON.stringify(sanitizeThreads(threads)));
+  } catch {
+    localStorage.setItem(THREADS_KEY, JSON.stringify(sanitizeThreads(threads).slice(0, 20)));
+  }
 };
 
 export const loadUserName = (): string | null => {
   if (!isBrowser()) return null;
-  return localStorage.getItem(USER_KEY);
+  try {
+    return localStorage.getItem(USER_KEY);
+  } catch {
+    return null;
+  }
 };
 
 export const saveUserName = (name: string) => {
   if (!isBrowser()) return;
-  localStorage.setItem(USER_KEY, name);
+  try {
+    localStorage.setItem(USER_KEY, name);
+  } catch {
+    // Ignore storage failures so the app never crashes because of browser storage.
+  }
 };
 
 export const clearUserName = () => {
