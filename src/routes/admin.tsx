@@ -8,6 +8,7 @@ import {
   adminUpsertMode, adminDeleteMode, adminListModes,
   adminUpsertKnowledge, adminDeleteKnowledge,
   adminSetSetting,
+  adminListNotifications, adminCreateNotification, adminDeleteNotification,
 } from "@/lib/admin.functions";
 import {
   adminListProRequests, adminApproveProRequest, adminRejectProRequest,
@@ -16,7 +17,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { MhnLogo } from "@/components/mhn-logo";
 import { AuroraBackground } from "@/components/aurora-background";
-import { ArrowLeft, Ban, BarChart3, Check, Diamond, Edit, Inbox, MessageSquare, Plus, Search, Settings as SettingsIcon, Sparkles, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, Ban, BarChart3, Bell, Check, Diamond, Edit, Inbox, MessageSquare, Plus, Search, Send, Settings as SettingsIcon, Sparkles, Trash2, Users, X } from "lucide-react";
+
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin — MHN GPT" }] }),
