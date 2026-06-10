@@ -48,7 +48,8 @@ export function ModeWelcome({ mode, userName, onPick }: ModeWelcomeProps) {
   const subtitle = mode?.description?.trim() || preset.subtitle;
 
   return (
-    <div className="flex min-h-full flex-col items-center justify-center px-6 py-12 text-center">
+    <div className="flex flex-col items-center px-2 text-center">
+
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1, y: [0, -10, 0] }}

@@ -30,7 +30,7 @@ export function AppShell({ threadId }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setBooting(false), 3200);
+    const t = setTimeout(() => setBooting(false), 1200);
     return () => clearTimeout(t);
   }, []);
 

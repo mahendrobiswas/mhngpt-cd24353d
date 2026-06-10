@@ -10,6 +10,7 @@ interface PromptDockProps {
   isStreaming?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  inline?: boolean;
 }
 
 export function PromptDock({
@@ -20,6 +21,7 @@ export function PromptDock({
   isStreaming,
   disabled,
   placeholder,
+  inline,
 }: PromptDockProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -94,10 +96,18 @@ export function PromptDock({
 
   const canSend = (!!value.trim() || !!imageDataUrl) && !disabled;
 
+  const wrapperClass = inline
+    ? "w-full px-4"
+    : "pointer-events-none sticky bottom-0 z-20 px-4 pb-4 pt-2";
+  const innerClass = inline
+    ? "mx-auto w-full max-w-2xl"
+    : "pointer-events-auto mx-auto w-full max-w-3xl";
+
   return (
-    <div className="pointer-events-none sticky bottom-0 z-20 px-4 pb-4 pt-2">
-      <div className="pointer-events-auto mx-auto w-full max-w-3xl">
+    <div className={wrapperClass}>
+      <div className={innerClass}>
         <div className="ring-glow relative rounded-3xl glass-strong p-2 shadow-[0_8px_30px_oklch(0_0_0/0.35)] transition">
+
           {imageDataUrl && (
             <div className="relative inline-block m-2">
               <img src={imageDataUrl} alt="" className="h-20 w-20 rounded-xl object-cover border border-border/60" />
