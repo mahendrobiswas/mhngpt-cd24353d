@@ -10,6 +10,7 @@ interface PromptDockProps {
   isStreaming?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  inline?: boolean;
 }
 
 export function PromptDock({
@@ -20,6 +21,7 @@ export function PromptDock({
   isStreaming,
   disabled,
   placeholder,
+  inline,
 }: PromptDockProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
