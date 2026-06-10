@@ -13,6 +13,7 @@ import { Sidebar } from "./sidebar";
 import { LoginModal } from "./login-modal";
 import { ThemeToggle } from "./theme-toggle";
 import { GetProModal } from "./get-pro-modal";
+import { NotificationBell } from "./notification-bell";
 
 interface AppShellProps {
   threadId: string | null;
