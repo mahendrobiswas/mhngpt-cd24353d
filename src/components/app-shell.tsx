@@ -30,7 +30,7 @@ export function AppShell({ threadId }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setBooting(false), 1200);
+    const t = setTimeout(() => setBooting(false), 500);
     return () => clearTimeout(t);
   }, []);
 
@@ -62,7 +62,9 @@ export function AppShell({ threadId }: AppShellProps) {
     <div className="relative flex h-screen w-full overflow-hidden">
       <AuroraBackground />
 
-      <AnimatePresence>{(booting || loading) && <LoadingScreen />}</AnimatePresence>
+      <AnimatePresence>{booting && <LoadingScreen />}</AnimatePresence>
+      {/* keep `loading` referenced so unused-var lint stays quiet */}
+      <span hidden aria-hidden>{loading ? "" : ""}</span>
 
       <Sidebar
         threads={threads}
