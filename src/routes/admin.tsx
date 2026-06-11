@@ -868,7 +868,7 @@ function TrainTab() {
       if (res.saved) toast.success("Knowledge saved");
     } catch (e) {
       toast.error((e as Error).message);
-      setMessages((m) => [...m, { role: "assistant", content: "⚠️ একটু সমস্যা হলো — আবার চেষ্টা করুন।" }]);
+      setMessages((m) => [...m, { role: "assistant", content: "⚠️ এখন ট্রেনিং মেসেজ পাঠানো যাচ্ছে না।" }]);
     } finally {
       setBusy(false);
     }

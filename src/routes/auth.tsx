@@ -27,9 +27,18 @@ function AuthPage() {
 
   const google = async () => {
     setBusy(true); setErr(null);
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (r.error) setErr(r.error.message);
-    setBusy(false);
+    try {
+      const r = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: `${window.location.origin}/`,
+        extraParams: { prompt: "select_account" },
+      });
+      if (r.error) setErr(r.error.message);
+      else if (!r.redirected) navigate({ to: "/", replace: true });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Google sign-in failed");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const onSubmit = async (e: React.FormEvent) => {

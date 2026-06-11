@@ -72,14 +72,14 @@ export function LiveVoice({ open, onClose }: LiveVoiceProps) {
             history: historyRef.current.slice(-10),
           },
         });
-        const answer = res.response || res.error || "একটু পরে আবার চেষ্টা করুন।";
+        const answer = res.response || res.error || "এখন উত্তর দেওয়া যাচ্ছে না।";
         historyRef.current.push({ role: "user", content: text });
         historyRef.current.push({ role: "assistant", content: answer });
         setPhase("speaking");
         setHint("বলছি…");
         await speak(answer);
       } catch {
-        await speak("দুঃখিত, একটু সমস্যা হয়েছে।");
+        await speak("এখন ভয়েস উত্তর দেওয়া যাচ্ছে না।");
       }
       restartIfOpen();
     };

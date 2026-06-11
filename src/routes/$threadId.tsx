@@ -1,20 +1,23 @@
-import { createFileRoute, redirect, useParams } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
+import { useEffect } from "react";
 
-const RESERVED = new Set(["index", "auth", "admin", "api", "favicon.ico", "robots.txt", "sitemap.xml"]);
+const HOME_ALIASES = new Set(["index", "home", "favicon.ico", "robots.txt", "sitemap.xml"]);
 
 export const Route = createFileRoute("/$threadId")({
   ssr: false,
   head: () => ({ meta: [{ title: "MHN GPT — Chat" }] }),
-  beforeLoad: ({ params }) => {
-    if (RESERVED.has(params.threadId)) {
-      throw redirect({ to: "/", replace: true });
-    }
-  },
   component: ThreadPage,
 });
 
 function ThreadPage() {
   const { threadId } = useParams({ from: "/$threadId" });
-  return <AppShell key={threadId} threadId={threadId} />;
+  const navigate = useNavigate();
+  const shouldOpenHome = HOME_ALIASES.has(threadId);
+
+  useEffect(() => {
+    if (shouldOpenHome) navigate({ to: "/", replace: true });
+  }, [navigate, shouldOpenHome]);
+
+  return <AppShell key={shouldOpenHome ? "home" : threadId} threadId={shouldOpenHome ? null : threadId} />;
 }
