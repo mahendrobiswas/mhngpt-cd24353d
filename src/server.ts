@@ -37,9 +37,18 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+const RESERVED_REDIRECTS = new Set(["/index", "/index/", "/home", "/home/"]);
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const url = new URL(request.url);
+      if (RESERVED_REDIRECTS.has(url.pathname)) {
+        const target = new URL("/", url);
+        target.search = url.search;
+        target.hash = url.hash;
+        return Response.redirect(target.toString(), 302);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
