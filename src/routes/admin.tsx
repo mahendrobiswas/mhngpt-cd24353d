@@ -18,7 +18,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { MhnLogo } from "@/components/mhn-logo";
 import { AuroraBackground } from "@/components/aurora-background";
-import { ArrowLeft, Ban, BarChart3, Bell, Check, Diamond, Edit, Inbox, MessageSquare, Plus, Search, Send, Settings as SettingsIcon, Sparkles, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, Ban, BarChart3, Bell, Brain, Check, Diamond, Edit, Inbox, MessageSquare, Plus, Search, Send, Settings as SettingsIcon, Sparkles, Trash2, Users, X } from "lucide-react";
 
 
 export const Route = createFileRoute("/admin")({
