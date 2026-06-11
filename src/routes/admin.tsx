@@ -9,6 +9,7 @@ import {
   adminUpsertKnowledge, adminDeleteKnowledge,
   adminSetSetting,
   adminListNotifications, adminCreateNotification, adminDeleteNotification,
+  adminTrainAi,
 } from "@/lib/admin.functions";
 import {
   adminListProRequests, adminApproveProRequest, adminRejectProRequest,
