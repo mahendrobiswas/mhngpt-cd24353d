@@ -362,3 +362,21 @@ export const adminTrainAi = createServerFn({ method: "POST" })
           const { data: ins, error } = await supabaseAdmin
             .from("knowledge")
             .insert(row)
+            .select("id,title,keywords,content,priority")
+            .maybeSingle();
+          if (!error && ins) {
+            saved = ins as typeof saved;
+            savedNote = `\n\n✅ মনে রেখেছি — "${row.title}"`;
+          } else if (error) {
+            savedNote = `\n\n⚠️ Save failed: ${error.message}`;
+          }
+        }
+      } catch {
+        // bad JSON — ignore, just chat reply
+      }
+    }
+
+    if (!reply) reply = "ঠিক আছে।";
+    return { reply: reply + savedNote, saved };
+  });
+
