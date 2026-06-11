@@ -60,31 +60,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     return () => clearTimeout(t);
   }, [error, router, reset]);
 
-  const retry = async () => {
-    if (typeof window !== "undefined") {
-      Object.keys(sessionStorage)
-        .filter((key) => key.startsWith("__mhn_recovered__:"))
-        .forEach((key) => sessionStorage.removeItem(key));
-    }
-    await router.invalidate().catch(() => undefined);
-    reset();
-  };
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight">একটু সমস্যা হয়েছে</h1>
-        <p className="mt-2 text-sm text-muted-foreground">অ্যাপটি নিজে থেকেই আবার চেষ্টা করছে। না হলে আবার চেষ্টা করুন।</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button onClick={retry}
-            className="inline-flex items-center justify-center rounded-xl bg-neon-gradient px-5 py-2.5 text-sm font-semibold text-primary-foreground">
-            আবার চেষ্টা করুন
-          </button>
-          <a href="/" className="inline-flex items-center justify-center rounded-xl border border-border bg-background px-5 py-2.5 text-sm font-medium text-foreground hover:bg-accent/20">
-            হোমে যান
-          </a>
-        </div>
-      </div>
+      <div className="h-9 w-9 animate-spin rounded-full border-2 border-primary/25 border-t-primary" aria-label="Loading" />
     </div>
   );
 }
