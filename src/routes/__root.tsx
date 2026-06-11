@@ -40,6 +40,12 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    // Redirect away from reserved paths that have no real route (e.g. /index from PWA shortcuts / OAuth).
+    const reserved = new Set(["/index", "/index/", "/home", "/home/"]);
+    if (reserved.has(window.location.pathname)) {
+      window.location.replace("/");
+      return;
+    }
     const key = `__mhn_recovered__:${error.name}:${error.message}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
