@@ -365,7 +365,7 @@ export const adminTrainAi = createServerFn({ method: "POST" })
             .select("id,title,keywords,content,priority")
             .maybeSingle();
           if (!error && ins) {
-            saved = ins as typeof saved;
+            saved = ins as unknown as typeof saved;
             savedNote = `\n\n✅ মনে রেখেছি — "${row.title}"`;
           } else if (error) {
             savedNote = `\n\n⚠️ Save failed: ${error.message}`;
