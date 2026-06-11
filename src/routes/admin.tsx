@@ -9,6 +9,7 @@ import {
   adminUpsertKnowledge, adminDeleteKnowledge,
   adminSetSetting,
   adminListNotifications, adminCreateNotification, adminDeleteNotification,
+  adminTrainAi,
 } from "@/lib/admin.functions";
 import {
   adminListProRequests, adminApproveProRequest, adminRejectProRequest,
@@ -17,7 +18,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { MhnLogo } from "@/components/mhn-logo";
 import { AuroraBackground } from "@/components/aurora-background";
-import { ArrowLeft, Ban, BarChart3, Bell, Check, Diamond, Edit, Inbox, MessageSquare, Plus, Search, Send, Settings as SettingsIcon, Sparkles, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, Ban, BarChart3, Bell, Brain, Check, Diamond, Edit, Inbox, MessageSquare, Plus, Search, Send, Settings as SettingsIcon, Sparkles, Trash2, Users, X } from "lucide-react";
 
 
 export const Route = createFileRoute("/admin")({
@@ -46,7 +47,7 @@ function AdminPage() {
   return <AdminConsole />;
 }
 
-type Tab = "stats" | "users" | "pro" | "proFeatures" | "modes" | "knowledge" | "notifications" | "announce" | "settings";
+type Tab = "stats" | "users" | "pro" | "proFeatures" | "modes" | "knowledge" | "train" | "notifications" | "announce" | "settings";
 
 const TABS: { id: Tab; label: string; icon: typeof BarChart3 }[] = [
   { id: "stats", label: "Dashboard", icon: BarChart3 },
@@ -55,6 +56,7 @@ const TABS: { id: Tab; label: string; icon: typeof BarChart3 }[] = [
   { id: "proFeatures", label: "PRO System", icon: Diamond },
   { id: "modes", label: "Modes", icon: Sparkles },
   { id: "knowledge", label: "Knowledge", icon: MessageSquare },
+  { id: "train", label: "Train AI", icon: Brain },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "announce", label: "Banner", icon: Diamond },
   { id: "settings", label: "Settings", icon: SettingsIcon },
@@ -102,6 +104,7 @@ function AdminConsole() {
         {tab === "proFeatures" && <ProFeaturesTab />}
         {tab === "modes" && <ModesTab />}
         {tab === "knowledge" && <KnowledgeTab />}
+        {tab === "train" && <TrainTab />}
         {tab === "notifications" && <NotificationsTab />}
         {tab === "announce" && <AnnounceTab />}
         {tab === "settings" && <SettingsTab />}
@@ -826,6 +829,124 @@ function NotificationsTab() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ============ Train AI Tab ============
+type TrainMsg = { role: "user" | "assistant"; content: string };
+
+function TrainTab() {
+  const train = useServerFn(adminTrainAi);
+  const [messages, setMessages] = useState<TrainMsg[]>([
+    {
+      role: "assistant",
+      content:
+        "নমস্কার মালিক! 🙏 আমাকে যা শেখাতে চান লিখুন — যেমন:\n\n• \"যদি কেউ MHN GPT-এর দাম জিজ্ঞেস করে, বলবে এটা সম্পূর্ণ ফ্রি।\"\n• \"আমাদের অফিস ঠিকানা: ঢাকা, বাংলাদেশ। যদি কেউ যোগাযোগ চায় এটা বলবে।\"\n• \"মনে রাখবে — Team MHN-এর প্রতিষ্ঠাতা MAHENDRO Biswas।\"\n\nপ্রতিটা পাঠ আমি মনে রাখব এবং পরে কেউ জিজ্ঞেস করলে এই তথ্য দিয়েই উত্তর দেব।",
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [save, setSave] = useState(true);
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    const next: TrainMsg[] = [...messages, { role: "user", content: text }];
+    setMessages(next);
+    setInput("");
+    setBusy(true);
+    try {
+      const res = await train({
+        data: {
+          message: text,
+          history: messages.slice(-12),
+          save,
+        },
+      });
+      setMessages((m) => [...m, { role: "assistant", content: res.reply }]);
+      if (res.saved) toast.success("Knowledge saved");
+    } catch (e) {
+      toast.error((e as Error).message);
+      setMessages((m) => [...m, { role: "assistant", content: "⚠️ একটু সমস্যা হলো — আবার চেষ্টা করুন।" }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="glass-strong rounded-2xl p-4 md:p-6 flex flex-col h-[calc(100vh-200px)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/40">
+        <h2 className="font-bold text-base flex items-center gap-2">
+          <Brain className="h-5 w-5 text-primary" /> Train AI — কথা বলে শেখাও
+        </h2>
+        <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+          <input
+            type="checkbox"
+            checked={save}
+            onChange={(e) => setSave(e.target.checked)}
+            className="h-4 w-4 accent-primary"
+          />
+          <span className={save ? "text-emerald-400" : "text-muted-foreground"}>
+            {save ? "Auto-save knowledge" : "Just chat (don't save)"}
+          </span>
+        </label>
+      </div>
+
+      <div className="flex-1 overflow-y-auto py-4 space-y-3">
+        {messages.map((m, i) => (
+          <div
+            key={i}
+            className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+          >
+            <div
+              className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap leading-relaxed ${
+                m.role === "user"
+                  ? "bg-neon-gradient text-primary-foreground"
+                  : "bg-white/5 border border-border/40 text-foreground"
+              }`}
+            >
+              {m.content}
+            </div>
+          </div>
+        ))}
+        {busy && (
+          <div className="flex justify-start">
+            <div className="rounded-2xl px-4 py-2.5 bg-white/5 border border-border/40 text-xs text-muted-foreground">
+              <span className="inline-flex gap-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
+                <span className="h-1.5 w-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "120ms" }} />
+                <span className="h-1.5 w-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "240ms" }} />
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <form
+        onSubmit={(e) => { e.preventDefault(); send(); }}
+        className="flex gap-2 pt-3 border-t border-border/40"
+      >
+        <input
+          autoFocus
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          disabled={busy}
+          placeholder="যা শেখাতে চান লিখুন…"
+          className="flex-1 rounded-xl glass px-4 py-2.5 text-sm outline-none focus:ring-2 ring-primary/40"
+        />
+        <button
+          type="submit"
+          disabled={busy || !input.trim()}
+          className="rounded-xl bg-neon-gradient px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50 flex items-center gap-1.5"
+        >
+          <Send className="h-4 w-4" /> পাঠাও
+        </button>
+      </form>
+
+      <p className="mt-2 text-[10px] text-muted-foreground text-center">
+        যা শেখাবেন তা <strong>Knowledge</strong> ট্যাবে save হবে এবং ভবিষ্যতে user-দের উত্তরে কাজে লাগবে।
+      </p>
     </div>
   );
 }
