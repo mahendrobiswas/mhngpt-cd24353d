@@ -275,3 +275,90 @@ export const adminDeleteNotification = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// ============ AI Training ============
+// Admin chats with AI to teach it. Each turn:
+//  - AI responds conversationally (in Bangla) confirming what it learned
+//  - AI extracts a structured knowledge entry (title, keywords, content, priority)
+//    which is saved into `knowledge` and injected into future user responses.
+export const adminTrainAi = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    message: z.string().min(1).max(4000),
+    history: z.array(z.object({
+      role: z.enum(["user", "assistant"]),
+      content: z.string().min(1).max(4000),
+    })).max(20).optional(),
+    save: z.boolean().optional(), // if false → just chat, don't store knowledge
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await ensureAdmin(context.userId, context.claims?.email as string | undefined);
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("AI key missing");
+
+    const shouldSave = data.save !== false;
+
+    const TRAINER_SYSTEM = `তুমি MHN AI-এর Training Mode-এ আছো। তোমার মালিক MAHENDRO তোমাকে নতুন কিছু শেখাচ্ছেন।
+
+নিয়ম:
+1. সবসময় বাংলায় উত্তর দাও, সংক্ষিপ্ত ও বন্ধুসুলভভাবে।
+2. মালিক যা বলবে তা মন দিয়ে শোনো এবং কী শিখলে সেটা confirm করো।
+3. যদি তথ্যটা পরিষ্কার না হয়, প্রশ্ন করো।
+4. প্রতিটা উত্তরের শেষে একটা special JSON block যোগ করবে এই format-এ (markdown code block):
+\`\`\`knowledge
+{"save": true|false, "title": "...", "keywords": ["...", "..."], "content": "...", "priority": "high|medium|low"}
+\`\`\`
+- "save": true শুধুমাত্র তখন দিবে যখন মালিক স্পষ্টভাবে কোনো তথ্য/নিয়ম শেখাচ্ছেন (যেমন "মনে রাখো", "যদি কেউ X জিজ্ঞেস করে, Y বলবে", "এটা জানিয়ে রাখি"). শুধু গল্প বা প্রশ্ন হলে save: false দিবে।
+- "title": ৬-৮ শব্দে topic
+- "keywords": ৩-৭টা trigger word (বাংলা/ইংরেজি, যেগুলো future user question-এ থাকলে এই knowledge inject হবে)
+- "content": পরিষ্কার সম্পূর্ণ instruction/তথ্য, future user response-এ কাজে লাগানোর মত (১-৩ বাক্য)
+- "priority": গুরুত্ব অনুযায়ী
+5. JSON block ছাড়া উত্তর দিও না।`;
+
+    const messages = [
+      { role: "system", content: TRAINER_SYSTEM },
+      ...(data.history ?? []),
+      { role: "user", content: data.message },
+    ];
+
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: "google/gemini-3-flash-preview",
+        messages,
+        temperature: 0.4,
+        max_tokens: 1200,
+      }),
+    });
+    if (!res.ok) {
+      const t = await res.text();
+      throw new Error(`AI failed: ${res.status} ${t.slice(0, 200)}`);
+    }
+    const j = await res.json();
+    const full: string = j?.choices?.[0]?.message?.content ?? "";
+
+    // Extract ```knowledge ...``` block
+    const m = full.match(/```knowledge\s*([\s\S]*?)```/i);
+    let reply = full.replace(/```knowledge[\s\S]*?```/i, "").trim();
+    let saved: null | { id: string; title: string; keywords: string[]; content: string; priority: string } = null;
+    let savedNote = "";
+
+    if (m && shouldSave) {
+      try {
+        const parsed = JSON.parse(m[1].trim());
+        if (parsed?.save && typeof parsed.content === "string" && parsed.content.trim().length > 0) {
+          const kws: string[] = Array.isArray(parsed.keywords)
+            ? parsed.keywords.map((s: unknown) => String(s).trim()).filter(Boolean).slice(0, 15)
+            : [];
+          const row = {
+            title: String(parsed.title ?? "").slice(0, 180) || parsed.content.slice(0, 60),
+            keyword: kws[0] ?? "",
+            keywords: kws,
+            content: String(parsed.content).slice(0, 4000),
+            priority: ["high", "medium", "low"].includes(parsed.priority) ? parsed.priority : "medium",
+          };
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: ins, error } = await supabaseAdmin
+            .from("knowledge")
+            .insert(row)
