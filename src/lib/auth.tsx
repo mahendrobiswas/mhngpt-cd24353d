@@ -36,26 +36,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [proSystemEnabled, setProSystemEnabled] = useState(true);
 
   const loadSettings = async () => {
-    const { data } = await supabase.from("settings").select("key,value").eq("key", "pro_system_enabled").maybeSingle();
-    setProSystemEnabled((data?.value ?? "true") !== "false");
+    try {
+      const { data } = await supabase.from("settings").select("key,value").eq("key", "pro_system_enabled").maybeSingle();
+      setProSystemEnabled((data?.value ?? "true") !== "false");
+    } catch (e) { console.warn("settings load failed", e); }
   };
 
   const loadProfile = async (uid: string) => {
-    const [{ data: prof }, { data: roles }] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
-      supabase.from("user_roles").select("role").eq("user_id", uid),
-    ]);
-    setRawProfile((prof as Profile) ?? null);
-    setIsAdmin(!!roles?.some((r) => r.role === "admin"));
+    try {
+      const [{ data: prof }, { data: roles }] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", uid),
+      ]);
+      setRawProfile((prof as Profile) ?? null);
+      setIsAdmin(!!roles?.some((r) => r.role === "admin"));
+    } catch (e) { console.warn("profile load failed", e); }
   };
 
   useEffect(() => {
-    loadSettings();
+    loadSettings().catch(() => undefined);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user) {
-        setTimeout(() => loadProfile(s.user.id), 0);
+        setTimeout(() => { loadProfile(s.user.id).catch(() => undefined); }, 0);
       } else {
         setRawProfile(null);
         setIsAdmin(false);
@@ -64,9 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       setSession(s);
       setUser(s?.user ?? null);
-      if (s?.user) loadProfile(s.user.id);
+      if (s?.user) loadProfile(s.user.id).catch(() => undefined);
       setLoading(false);
-    });
+    }).catch(() => setLoading(false));
     return () => subscription.unsubscribe();
   }, []);
 

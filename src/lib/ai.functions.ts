@@ -110,8 +110,8 @@ Reply in the same language the user uses (Bengali or English).
 
     // Use vision-capable model when image is present
     const model = data.imageDataUrl
-      ? "google/gemini-2.5-flash"
-      : "google/gemini-2.5-flash";
+      ? "google/gemini-3-flash-preview"
+      : "google/gemini-3-flash-preview";
 
     try {
       const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
