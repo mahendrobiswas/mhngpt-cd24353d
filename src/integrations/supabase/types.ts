@@ -261,6 +261,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          target_user_id: string | null
           title: string
         }
         Insert: {
@@ -268,6 +269,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          target_user_id?: string | null
           title: string
         }
         Update: {
@@ -275,6 +277,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          target_user_id?: string | null
           title?: string
         }
         Relationships: []
@@ -437,6 +440,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_message_count: { Args: { _delta?: number }; Returns: number }
       move_to_dlq: {
         Args: {
           dlq_name: string
