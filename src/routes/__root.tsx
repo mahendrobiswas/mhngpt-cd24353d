@@ -117,15 +117,26 @@ function RootComponent() {
   const router = useRouter();
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      // Only react to identity transitions — TOKEN_REFRESHED / INITIAL_SESSION
-      // fire constantly and would thrash the router right after OAuth callback,
-      // which is exactly when users were seeing the error screen.
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      router.invalidate().catch(() => undefined);
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
-    });
-    return () => subscription.unsubscribe();
+    let active = true;
+    let subscription: { unsubscribe: () => void } | undefined;
+    const subscribe = () => {
+      if (!active || subscription) return;
+      const { data } = supabase.auth.onAuthStateChange((event) => {
+        // Only react to identity transitions — TOKEN_REFRESHED / INITIAL_SESSION
+        // fire constantly and would thrash the router right after OAuth callback,
+        // which is exactly when users were seeing the error screen.
+        if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+        router.invalidate().catch(() => undefined);
+        if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+      });
+      subscription = data.subscription;
+    };
+
+    supabase.auth.getSession().finally(subscribe);
+    return () => {
+      active = false;
+      subscription?.unsubscribe();
+    };
   }, [router, queryClient]);
 
   return (
