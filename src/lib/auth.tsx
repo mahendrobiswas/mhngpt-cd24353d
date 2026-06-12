@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -27,6 +27,36 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+const sessionProfile = (u: User): Profile => ({
+  id: u.id,
+  email: u.email ?? null,
+  name:
+    (typeof u.user_metadata?.full_name === "string" && u.user_metadata.full_name) ||
+    (typeof u.user_metadata?.name === "string" && u.user_metadata.name) ||
+    u.email?.split("@")[0] ||
+    "User",
+  avatar: typeof u.user_metadata?.avatar_url === "string" ? u.user_metadata.avatar_url : null,
+  is_pro: false,
+  is_banned: false,
+  message_count: 0,
+  custom_ai_name: null,
+  pro_expires_at: null,
+});
+
+const withTimeout = async <T,>(promise: Promise<T>, ms: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Auth session restore timed out")), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -35,60 +65,80 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [proSystemEnabled, setProSystemEnabled] = useState(true);
 
-  const loadSettings = async () => {
+  const loadSettings = useCallback(async () => {
     try {
       const { data } = await supabase.from("settings").select("key,value").eq("key", "pro_system_enabled").maybeSingle();
       setProSystemEnabled((data?.value ?? "true") !== "false");
     } catch (e) { console.warn("settings load failed", e); }
-  };
+  }, []);
 
-  const loadProfile = async (uid: string) => {
+  const loadProfile = useCallback(async (u: User) => {
     try {
       const [{ data: prof }, { data: roles }] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
-        supabase.from("user_roles").select("role").eq("user_id", uid),
+        supabase.from("profiles").select("*").eq("id", u.id).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", u.id),
       ]);
-      setRawProfile((prof as Profile) ?? null);
+      setRawProfile((prof as Profile) ?? sessionProfile(u));
       setIsAdmin(!!roles?.some((r) => r.role === "admin"));
-    } catch (e) { console.warn("profile load failed", e); }
-  };
+    } catch (e) {
+      console.warn("profile load failed", e);
+      setRawProfile(sessionProfile(u));
+      setIsAdmin(false);
+    }
+  }, []);
 
   useEffect(() => {
-    loadSettings().catch(() => undefined);
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+    let active = true;
+    let subscription: { unsubscribe: () => void } | undefined;
+
+    const applySession = (s: Session | null) => {
+      if (!active) return;
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user) {
-        setTimeout(() => { loadProfile(s.user.id).catch(() => undefined); }, 0);
+        setRawProfile(sessionProfile(s.user));
+        setTimeout(() => {
+          if (active) loadProfile(s.user).catch(() => undefined);
+        }, 0);
       } else {
         setRawProfile(null);
         setIsAdmin(false);
       }
-    });
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      setSession(s);
-      setUser(s?.user ?? null);
-      if (s?.user) loadProfile(s.user.id).catch(() => undefined);
+    };
+
+    loadSettings().catch(() => undefined);
+    withTimeout(supabase.auth.getSession(), 5000).then(({ data: { session: s } }) => {
+      applySession(s);
       setLoading(false);
-    }).catch(() => setLoading(false));
-    return () => subscription.unsubscribe();
-  }, []);
+    }).catch((e) => {
+      console.warn("auth restore failed", e);
+      setLoading(false);
+    }).finally(() => {
+      if (!active) return;
+      const { data } = supabase.auth.onAuthStateChange((_e, s) => applySession(s));
+      subscription = data.subscription;
+    });
+    return () => {
+      active = false;
+      subscription?.unsubscribe();
+    };
+  }, [loadProfile, loadSettings]);
 
   const signOut = async () => { await supabase.auth.signOut(); };
   const refreshProfile = async () => {
     await loadSettings();
-    if (user) await loadProfile(user.id);
+    if (user) await loadProfile(user);
   };
 
   // Compute effective profile: pro_system OFF → everyone PRO; expired → not PRO
-  let profile: Profile | null = rawProfile;
-  if (rawProfile) {
-    let effectivePro = rawProfile.is_pro;
-    if (rawProfile.pro_expires_at) {
-      effectivePro = effectivePro && new Date(rawProfile.pro_expires_at).getTime() > Date.now();
+  let profile: Profile | null = rawProfile ?? (user ? sessionProfile(user) : null);
+  if (profile) {
+    let effectivePro = profile.is_pro;
+    if (profile.pro_expires_at) {
+      effectivePro = effectivePro && new Date(profile.pro_expires_at).getTime() > Date.now();
     }
     if (!proSystemEnabled) effectivePro = true;
-    profile = { ...rawProfile, is_pro: effectivePro };
+    profile = { ...profile, is_pro: effectivePro };
   }
 
   return (

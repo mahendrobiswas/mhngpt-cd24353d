@@ -25,7 +25,7 @@ export function LoginModal({ open, onClose, reason }: LoginModalProps) {
     setErr(null);
     try {
       const r = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: `${window.location.origin}/`,
+        redirect_uri: window.location.origin,
         extraParams: { prompt: "select_account" },
       });
       if (r.error) setErr(r.error.message);
