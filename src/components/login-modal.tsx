@@ -3,7 +3,7 @@ import { Chrome, X } from "lucide-react";
 import { useState } from "react";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
-import { rememberAuthReturnPath, runOAuthWithTimeout } from "@/lib/auth-flow";
+import { rememberAuthReturnPath, runOAuthWithTimeout, waitForRestoredSession } from "@/lib/auth-flow";
 import { MhnLogo } from "./mhn-logo";
 
 interface LoginModalProps {
@@ -30,8 +30,12 @@ export function LoginModal({ open, onClose, reason }: LoginModalProps) {
         redirect_uri: window.location.origin,
         extraParams: { prompt: "select_account" },
       }));
-      if (r.error) setErr(r.error.message);
-      else if (!r.redirected) onClose();
+      if (r.error) setErr(r.error.message || "Google sign-in failed");
+      else if (!r.redirected) {
+        const session = await waitForRestoredSession();
+        if (session) onClose();
+        else setErr("Google sign-in did not complete. Please try again.");
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Google sign-in failed");
     } finally {

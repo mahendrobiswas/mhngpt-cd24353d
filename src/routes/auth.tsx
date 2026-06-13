@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
-import { consumeAuthReturnPath, rememberAuthReturnPath, runOAuthWithTimeout } from "@/lib/auth-flow";
+import { rememberAuthReturnPath, runOAuthWithTimeout, waitForRestoredSession } from "@/lib/auth-flow";
 import { MhnLogo } from "@/components/mhn-logo";
 import { AuroraBackground } from "@/components/aurora-background";
 import { useAuth } from "@/lib/auth";
@@ -23,7 +23,7 @@ function AuthPage() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && user) navigate({ to: consumeAuthReturnPath(), replace: true });
+    if (!loading && user) navigate({ to: "/", replace: true });
   }, [loading, user, navigate]);
 
   const google = async () => {
@@ -34,8 +34,12 @@ function AuthPage() {
         redirect_uri: window.location.origin,
         extraParams: { prompt: "select_account" },
       }));
-      if (r.error) setErr(r.error.message);
-      else if (!r.redirected) navigate({ to: "/", replace: true });
+      if (r.error) setErr(r.error.message || "Google sign-in failed");
+      else if (!r.redirected) {
+        const session = await waitForRestoredSession();
+        if (session) navigate({ to: "/", replace: true });
+        else setErr("Google sign-in did not complete. Please try again.");
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Google sign-in failed");
     } finally {

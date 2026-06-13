@@ -106,6 +106,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => applySession(s));
+    subscription = data.subscription;
+
     loadSettings().catch(() => undefined);
     withTimeout(supabase.auth.getSession(), 5000).then(({ data: { session: s } }) => {
       applySession(s);
@@ -113,10 +116,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }).catch((e) => {
       console.warn("auth restore failed", e);
       setLoading(false);
-    }).finally(() => {
-      if (!active) return;
-      const { data } = supabase.auth.onAuthStateChange((_e, s) => applySession(s));
-      subscription = data.subscription;
     });
     return () => {
       active = false;
