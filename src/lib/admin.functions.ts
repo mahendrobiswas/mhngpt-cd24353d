@@ -240,7 +240,7 @@ export const adminListNotifications = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("notifications")
-      .select("id,title,body,created_at")
+      .select("id,title,body,created_at,send_email,email_sent_at,email_sent_count")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
@@ -252,18 +252,35 @@ export const adminCreateNotification = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({
     title: z.string().min(1).max(120),
     body: z.string().min(1).max(1000),
+    sendEmail: z.boolean().optional().default(false),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await ensureAdmin(context.userId, context.claims?.email as string | undefined);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("notifications").insert({
-      title: data.title,
-      body: data.body,
-      created_by: context.userId,
-    });
+    const { data: inserted, error } = await supabaseAdmin
+      .from("notifications")
+      .insert({
+        title: data.title,
+        body: data.body,
+        created_by: context.userId,
+        send_email: data.sendEmail,
+      })
+      .select("id")
+      .single();
     if (error) throw new Error(error.message);
-    return { ok: true };
+
+    let emailedCount = 0;
+    if (data.sendEmail) {
+      const { broadcastNotificationEmail } = await import("./notifications.server");
+      emailedCount = await broadcastNotificationEmail({
+        notificationId: inserted.id,
+        title: data.title,
+        body: data.body,
+      });
+    }
+    return { ok: true, emailedCount };
   });
+
 
 export const adminDeleteNotification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

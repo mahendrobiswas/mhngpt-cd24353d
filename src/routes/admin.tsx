@@ -763,13 +763,14 @@ function ProFeaturesTab() {
 }
 
 function NotificationsTab() {
-  type N = { id: string; title: string; body: string; created_at: string };
+  type N = { id: string; title: string; body: string; created_at: string; send_email?: boolean; email_sent_at?: string | null; email_sent_count?: number };
   const list = useServerFn(adminListNotifications);
   const create = useServerFn(adminCreateNotification);
   const del = useServerFn(adminDeleteNotification);
   const [items, setItems] = useState<N[]>([]);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [sendEmail, setSendEmail] = useState(false);
   const [sending, setSending] = useState(false);
 
   const load = () => list().then((r) => setItems(r.notifications as N[])).catch((e) => toast.error((e as Error).message));
@@ -777,11 +778,16 @@ function NotificationsTab() {
 
   const send = async () => {
     if (!title.trim() || !body.trim()) { toast.error("Title আর message দুটোই লাগবে"); return; }
+    if (sendEmail && !confirm("সব ইউজারের email-এ এই notification পাঠানো হবে। নিশ্চিত?")) return;
     setSending(true);
     try {
-      await create({ data: { title: title.trim(), body: body.trim() } });
-      toast.success("Notification পাঠানো হয়েছে");
-      setTitle(""); setBody("");
+      const r = await create({ data: { title: title.trim(), body: body.trim(), sendEmail } });
+      if (sendEmail) {
+        toast.success(`Notification তৈরি হয়েছে — ${r.emailedCount ?? 0} জনের email-এ পাঠানো হচ্ছে`);
+      } else {
+        toast.success("Notification পাঠানো হয়েছে");
+      }
+      setTitle(""); setBody(""); setSendEmail(false);
       load();
     } catch (e) { toast.error((e as Error).message); }
     finally { setSending(false); }
@@ -802,11 +808,23 @@ function NotificationsTab() {
         <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} rows={4}
           placeholder="Message body…"
           className="w-full glass rounded-lg px-3 py-2 text-sm resize-none" />
+
+        <label className="flex items-start gap-3 glass rounded-xl p-3 cursor-pointer hover:bg-white/5 transition">
+          <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-amber-400" />
+          <div className="flex-1">
+            <p className="text-sm font-semibold flex items-center gap-1.5">📧 সব ইউজারের email-এও পাঠান</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              In-app notification ছাড়াও প্রতিটি user-এর Gmail-এ branded email যাবে। Unsubscribed users বাদ যাবে।
+            </p>
+          </div>
+        </label>
+
         <div className="flex justify-between items-center">
           <span className="text-[11px] text-muted-foreground">সব logged-in user real-time এ পাবে</span>
           <button onClick={send} disabled={sending}
             className="rounded-lg bg-neon-gradient px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">
-            {sending ? "Sending…" : "Send"}
+            {sending ? "Sending…" : sendEmail ? "Send + Email" : "Send"}
           </button>
         </div>
       </div>
@@ -818,9 +836,15 @@ function NotificationsTab() {
           {items.map((n) => (
             <div key={n.id} className="glass rounded-xl p-3 flex items-start gap-3">
               <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm truncate">{n.title}</p>
+                <p className="font-semibold text-sm truncate flex items-center gap-2">
+                  {n.title}
+                  {n.send_email && <span className="text-[9px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded">📧 EMAILED</span>}
+                </p>
                 <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>
-                <p className="text-[10px] text-muted-foreground/70 mt-1">{new Date(n.created_at).toLocaleString()}</p>
+                <p className="text-[10px] text-muted-foreground/70 mt-1">
+                  {new Date(n.created_at).toLocaleString()}
+                  {n.send_email && n.email_sent_count ? ` • ${n.email_sent_count} জনের email-এ` : ""}
+                </p>
               </div>
               <button onClick={() => remove(n.id)} className="rounded-lg p-2 text-rose-400 hover:bg-rose-500/10">
                 <Trash2 className="h-3.5 w-3.5" />
@@ -832,6 +856,7 @@ function NotificationsTab() {
     </div>
   );
 }
+
 
 // ============ Train AI Tab ============
 type TrainMsg = { role: "user" | "assistant"; content: string };

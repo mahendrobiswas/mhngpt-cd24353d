@@ -260,7 +260,10 @@ export type Database = {
           body: string
           created_at: string
           created_by: string | null
+          email_sent_at: string | null
+          email_sent_count: number
           id: string
+          send_email: boolean
           target_user_id: string | null
           title: string
         }
@@ -268,7 +271,10 @@ export type Database = {
           body: string
           created_at?: string
           created_by?: string | null
+          email_sent_at?: string | null
+          email_sent_count?: number
           id?: string
+          send_email?: boolean
           target_user_id?: string | null
           title: string
         }
@@ -276,7 +282,10 @@ export type Database = {
           body?: string
           created_at?: string
           created_by?: string | null
+          email_sent_at?: string | null
+          email_sent_count?: number
           id?: string
+          send_email?: boolean
           target_user_id?: string | null
           title?: string
         }
@@ -333,6 +342,7 @@ export type Database = {
           message_count: number
           name: string | null
           pro_expires_at: string | null
+          username: string | null
         }
         Insert: {
           avatar?: string | null
@@ -345,6 +355,7 @@ export type Database = {
           message_count?: number
           name?: string | null
           pro_expires_at?: string | null
+          username?: string | null
         }
         Update: {
           avatar?: string | null
@@ -357,6 +368,7 @@ export type Database = {
           message_count?: number
           name?: string | null
           pro_expires_at?: string | null
+          username?: string | null
         }
         Relationships: []
       }
@@ -458,6 +470,7 @@ export type Database = {
           read_ct: number
         }[]
       }
+      username_available: { Args: { _username: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "user"
