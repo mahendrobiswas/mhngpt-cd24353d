@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -36,6 +36,7 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  const [recovering, setRecovering] = useState(true);
   useEffect(() => { reportLovableError(error, { boundary: "tanstack_root_error_component" }); }, [error]);
 
   useEffect(() => {
@@ -53,16 +54,36 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     const t = setTimeout(async () => {
       await router.invalidate().catch(() => undefined);
       reset();
+      setRecovering(false);
       if (/chunk|module|import|loading|failed/i.test(`${error.name} ${error.message}`)) {
         window.location.reload();
       }
     }, 350);
-    return () => clearTimeout(t);
+    const failSafe = setTimeout(() => setRecovering(false), 1800);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(failSafe);
+    };
   }, [error, router, reset]);
+
+  const goHome = () => {
+    if (typeof window === "undefined") return;
+    window.location.replace("/");
+  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="h-9 w-9 animate-spin rounded-full border-2 border-primary/25 border-t-primary" aria-label="Loading" />
+      {recovering ? (
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-primary/25 border-t-primary" aria-label="Loading" />
+      ) : (
+        <div className="max-w-sm text-center">
+          <h1 className="font-display text-2xl font-bold text-foreground">Login could not finish</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Please try signing in again.</p>
+          <button onClick={goHome} className="mt-6 inline-flex items-center justify-center rounded-xl bg-neon-gradient px-5 py-2.5 text-sm font-semibold text-primary-foreground">
+            Back to chat
+          </button>
+        </div>
+      )}
     </div>
   );
 }
