@@ -240,7 +240,7 @@ export const adminListNotifications = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("notifications")
-      .select("id,title,body,created_at")
+      .select("id,title,body,created_at,send_email,email_sent_at,email_sent_count")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
