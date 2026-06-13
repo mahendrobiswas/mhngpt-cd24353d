@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
+import { consumeAuthReturnPath, rememberAuthReturnPath, runOAuthWithTimeout } from "@/lib/auth-flow";
 import { MhnLogo } from "@/components/mhn-logo";
 import { AuroraBackground } from "@/components/aurora-background";
 import { useAuth } from "@/lib/auth";
@@ -22,16 +23,17 @@ function AuthPage() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && user) navigate({ to: "/" });
+    if (!loading && user) navigate({ to: consumeAuthReturnPath(), replace: true });
   }, [loading, user, navigate]);
 
   const google = async () => {
     setBusy(true); setErr(null);
     try {
-      const r = await lovable.auth.signInWithOAuth("google", {
+      rememberAuthReturnPath();
+      const r = await runOAuthWithTimeout(lovable.auth.signInWithOAuth("google", {
         redirect_uri: window.location.origin,
         extraParams: { prompt: "select_account" },
-      });
+      }));
       if (r.error) setErr(r.error.message);
       else if (!r.redirected) navigate({ to: "/", replace: true });
     } catch (e) {
