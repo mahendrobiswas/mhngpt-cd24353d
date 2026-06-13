@@ -3,6 +3,7 @@ import { Chrome, X } from "lucide-react";
 import { useState } from "react";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
+import { rememberAuthReturnPath, runOAuthWithTimeout } from "@/lib/auth-flow";
 import { MhnLogo } from "./mhn-logo";
 
 interface LoginModalProps {
@@ -24,10 +25,11 @@ export function LoginModal({ open, onClose, reason }: LoginModalProps) {
     setBusy(true);
     setErr(null);
     try {
-      const r = await lovable.auth.signInWithOAuth("google", {
+      rememberAuthReturnPath();
+      const r = await runOAuthWithTimeout(lovable.auth.signInWithOAuth("google", {
         redirect_uri: window.location.origin,
         extraParams: { prompt: "select_account" },
-      });
+      }));
       if (r.error) setErr(r.error.message);
       else if (!r.redirected) onClose();
     } catch (e) {
