@@ -17,6 +17,27 @@ function dataUrlToFile(dataUrl: string) {
   return new File([bytes], `source.${ext}`, { type: mime });
 }
 
+function extractImageFromGatewayBody(body: string) {
+  try {
+    const json = JSON.parse(body);
+    const b64 = json?.data?.[0]?.b64_json;
+    if (typeof b64 === "string" && b64) return b64;
+  } catch {
+    // Streaming responses are SSE, not JSON.
+  }
+
+  const completed = [...body.matchAll(/event:\s*image_generation\.completed[\s\S]*?data:\s*(\{[^\n]+\})/g)].at(-1);
+  const fallback = [...body.matchAll(/data:\s*(\{[^\n]+\})/g)].at(-1);
+  const eventJson = completed?.[1] ?? fallback?.[1];
+  if (!eventJson) return null;
+  try {
+    const payload = JSON.parse(eventJson);
+    return typeof payload?.b64_json === "string" ? payload.b64_json : null;
+  } catch {
+    return null;
+  }
+}
+
 export const Route = createFileRoute("/api/edit-image")({
   server: {
     handlers: {
@@ -57,6 +78,7 @@ export const Route = createFileRoute("/api/edit-image")({
               },
             ],
             modalities: ["image", "text"],
+            stream: true,
           }),
         });
 
@@ -69,8 +91,8 @@ export const Route = createFileRoute("/api/edit-image")({
           });
         }
 
-        const json = await upstream.json().catch(() => null);
-        const b64 = json?.data?.[0]?.b64_json;
+        const body = await upstream.text().catch(() => "");
+        const b64 = extractImageFromGatewayBody(body);
         if (!b64) return new Response("Image edit returned no image", { status: 502 });
 
         return Response.json({ imageUrl: `data:image/png;base64,${b64}` });
