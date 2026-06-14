@@ -120,7 +120,9 @@ export const sendMessage = createServerFn({ method: "POST" })
 
     const injection = await fetchKnowledgeInjection(data.prompt);
     const modePrompt = await fetchModeSystemPrompt(data.modeId);
-    const system = (modePrompt?.trim() || DEFAULT_SYSTEM) + injection;
+    const webContext = shouldSearch(data.prompt) ? await webSearch(data.prompt) : "";
+    const webBlock = webContext ? `\n\nLIVE WEB SEARCH RESULTS (use these as current facts, cite the URLs in **Sources:**):\n${webContext}` : "";
+    const system = (modePrompt?.trim() || buildDefaultSystem()) + injection + webBlock;
 
     // Per-message identity reinforcement — injected into EVERY user turn
     const IDENTITY_RULES = `IMPORTANT: You are MHN AI. You were created by MAHENDRO.
