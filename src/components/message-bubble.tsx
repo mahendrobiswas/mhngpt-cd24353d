@@ -104,7 +104,7 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
           <MarkdownMessage content={message.content} />
         </div>
 
-        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200 -ml-1.5">
+        <div className="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 -ml-1.5">
           <button
             onClick={copy}
             className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition"
