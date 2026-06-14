@@ -9,6 +9,7 @@ import { useModes, getActiveMode } from "@/lib/modes-store";
 import { FREE_LIMIT, getFreeCount, incFreeCount } from "@/lib/free-limit";
 import { sendMessage } from "@/lib/ai.functions";
 import { streamImage } from "@/lib/stream-image";
+import { editImage } from "@/lib/image-edit";
 import { MessageBubble } from "./message-bubble";
 import { PromptDock } from "./prompt-dock";
 import { TypingIndicator } from "./typing-indicator";
@@ -78,7 +79,8 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         /(generate|create|draw|make|paint)\s+(an?\s+)?(image|img|picture|photo|art)/i.test(prompt) ||
         /(image|img|picture|photo|art)\s*(generate|create|draw|make|paint)/i.test(prompt) ||
         /(chobi|photo|image|img).*(banao|banaw|banai|generate|create|draw|make)/i.test(prompt);
-      const isImageReq = !!slashImg || bnImg;
+      const editImg = /(edit|modify|change|replace|remove|add|similar|variation|same style|same image|ছবি.*(এডিট|edit|পরিবর্তন|বদল|রিমুভ|মুছে|যোগ|একই রকম|মত)|এডিট|পরিবর্তন|বদলে|একই রকম|মত ছবি|similar)/i.test(prompt);
+      const isImageReq = !!slashImg || bnImg || editImg;
 
       if (isImageReq && !imageDataUrl) {
         const imgPrompt = slashImg ? prompt.slice(slashImg[0].length).trim() : prompt;
@@ -97,6 +99,22 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
             imageUrl,
             imageFinal: isFinal,
           });
+        });
+      } else if (imageDataUrl && isImageReq) {
+        const assistantId = newId();
+        pendingAssistantId = assistantId;
+        appendMessage(activeId, {
+          id: assistantId,
+          role: "assistant",
+          content: "ছবিটা এডিট হচ্ছে… 🎨",
+          imageFinal: false,
+          createdAt: Date.now(),
+        });
+        const editedUrl = await editImage(prompt, imageDataUrl);
+        updateMessage(activeId, assistantId, {
+          content: "এই নিন এডিট করা ছবি 🎨",
+          imageUrl: editedUrl,
+          imageFinal: true,
         });
       } else {
         const history = messages.slice(-12).map((m) => ({ role: m.role, content: m.content }));
