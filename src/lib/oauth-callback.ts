@@ -16,9 +16,11 @@ export async function completeOAuthHashLogin() {
   const refresh_token = params.get("refresh_token");
   if (!access_token || !refresh_token) return false;
 
-  const { error } = await supabase.auth.setSession({ access_token, refresh_token });
-  if (error) throw error;
-
-  window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
-  return true;
+  try {
+    const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+    if (error) throw error;
+    return true;
+  } finally {
+    window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+  }
 }
