@@ -26,13 +26,10 @@ export const Route = createFileRoute("/api/generate-image")({
             Authorization: `Bearer ${key}`,
           },
           body: JSON.stringify({
-            model: "openai/gpt-image-2",
-            prompt,
-            quality: "low",
-            size: "1024x1024",
-            n: 1,
+            model: "google/gemini-3.1-flash-image-preview",
+            messages: [{ role: "user", content: prompt }],
+            modalities: ["image", "text"],
             stream: true,
-            partial_images: 1,
           }),
         });
 

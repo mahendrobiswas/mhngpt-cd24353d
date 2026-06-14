@@ -28,13 +28,26 @@ export function AppShell({ threadId }: AppShellProps) {
   const [showLogin, setShowLogin] = useState<string | null>(null);
   const [showPro, setShowPro] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [authWaitExpired, setAuthWaitExpired] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setBooting(false), 500);
     return () => clearTimeout(t);
   }, []);
 
-  if (loading || booting) {
+  useEffect(() => {
+    if (!loading) {
+      setAuthWaitExpired(false);
+      return;
+    }
+    const t = setTimeout(() => {
+      console.error("[auth] App shell auth wait expired; rendering without blocking.");
+      setAuthWaitExpired(true);
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [loading]);
+
+  if (booting || (loading && !authWaitExpired)) {
     return (
       <div className="relative flex h-screen w-full overflow-hidden">
         <AuroraBackground />

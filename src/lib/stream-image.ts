@@ -7,6 +7,13 @@ type ImageEventPayload = {
   error?: { message?: string } | string;
 };
 
+function b64Mime(b64: string) {
+  if (b64.startsWith("/9j/")) return "image/jpeg";
+  if (b64.startsWith("iVBOR")) return "image/png";
+  if (b64.startsWith("UklGR")) return "image/webp";
+  return "image/png";
+}
+
 export async function streamImage(
   prompt: string,
   onFrame: (dataUrl: string, isFinal: boolean) => void,
@@ -37,9 +44,10 @@ export async function streamImage(
         gatewayError = typeof payload.error === "string" ? payload.error : (payload.error.message ?? "Image generation failed");
         return;
       }
-      if (!payload.b64_json) return;
+      const b64 = payload.b64_json;
+      if (!b64) return;
       const isFinal = event.event === "image_generation.completed";
-      flushSync(() => onFrame(`data:image/png;base64,${payload.b64_json}`, isFinal));
+      flushSync(() => onFrame(`data:${b64Mime(b64)};base64,${b64}`, isFinal));
       if (isFinal) sawCompleted = true;
     },
   });

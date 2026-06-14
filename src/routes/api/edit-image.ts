@@ -17,6 +17,34 @@ function dataUrlToFile(dataUrl: string) {
   return new File([bytes], `source.${ext}`, { type: mime });
 }
 
+function extractImageFromGatewayBody(body: string) {
+  try {
+    const json = JSON.parse(body);
+    const b64 = json?.data?.[0]?.b64_json;
+    if (typeof b64 === "string" && b64) return b64;
+  } catch {
+    // Streaming responses are SSE, not JSON.
+  }
+
+  const completed = [...body.matchAll(/event:\s*image_generation\.completed[\s\S]*?data:\s*(\{[^\n]+\})/g)].at(-1);
+  const fallback = [...body.matchAll(/data:\s*(\{[^\n]+\})/g)].at(-1);
+  const eventJson = completed?.[1] ?? fallback?.[1];
+  if (!eventJson) return null;
+  try {
+    const payload = JSON.parse(eventJson);
+    return typeof payload?.b64_json === "string" ? payload.b64_json : null;
+  } catch {
+    return null;
+  }
+}
+
+function b64Mime(b64: string) {
+  if (b64.startsWith("/9j/")) return "image/jpeg";
+  if (b64.startsWith("iVBOR")) return "image/png";
+  if (b64.startsWith("UklGR")) return "image/webp";
+  return "image/png";
+}
+
 export const Route = createFileRoute("/api/edit-image")({
   server: {
     handlers: {
@@ -38,18 +66,27 @@ export const Route = createFileRoute("/api/edit-image")({
           return new Response(e instanceof Error ? e.message : "Invalid image data", { status: 400 });
         }
 
-        const form = new FormData();
-        form.append("model", "openai/gpt-image-2");
-        form.append("image", image);
-        form.append("prompt", input.prompt);
-        form.append("quality", "low");
-        form.append("size", "1024x1024");
-        form.append("n", "1");
-
-        const upstream = await fetch("https://ai.gateway.lovable.dev/v1/images/edits", {
+        const dataUrl = `data:${image.type};base64,${input.imageDataUrl.split(",")[1]}`;
+        const upstream = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
           method: "POST",
-          headers: { Authorization: `Bearer ${key}` },
-          body: form,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${key}`,
+          },
+          body: JSON.stringify({
+            model: "google/gemini-3.1-flash-image-preview",
+            messages: [
+              {
+                role: "user",
+                content: [
+                  { type: "text", text: input.prompt },
+                  { type: "image_url", image_url: { url: dataUrl } },
+                ],
+              },
+            ],
+            modalities: ["image", "text"],
+            stream: true,
+          }),
         });
 
         if (!upstream.ok) {
@@ -61,11 +98,11 @@ export const Route = createFileRoute("/api/edit-image")({
           });
         }
 
-        const json = await upstream.json().catch(() => null);
-        const b64 = json?.data?.[0]?.b64_json;
+        const body = await upstream.text().catch(() => "");
+        const b64 = extractImageFromGatewayBody(body);
         if (!b64) return new Response("Image edit returned no image", { status: 502 });
 
-        return Response.json({ imageUrl: `data:image/png;base64,${b64}` });
+        return Response.json({ imageUrl: `data:${b64Mime(b64)};base64,${b64}` });
       },
     },
   },
