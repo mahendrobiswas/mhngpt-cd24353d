@@ -11,6 +11,7 @@ import { sendMessage } from "@/lib/ai.functions";
 import { streamImage } from "@/lib/stream-image";
 import { editImage } from "@/lib/image-edit";
 import { generateMusic } from "@/lib/generate-music";
+import { generateSpeech } from "@/lib/generate-speech";
 import { MessageBubble } from "./message-bubble";
 import { PromptDock } from "./prompt-dock";
 import { TypingIndicator } from "./typing-indicator";
