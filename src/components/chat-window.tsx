@@ -75,7 +75,9 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
       // Detect image-generation intent
       const slashImg = /^\/(image|img|imagine)\s+/i.exec(prompt);
       const bnImg = /(ছবি|ইমেজ|ফটো)\s*(বানা|তৈরি|আঁক|দাও|বানিয়ে)/i.test(prompt) ||
-        /(generate|create|draw|make|paint)\s+(an?\s+)?(image|picture|photo|art)/i.test(prompt);
+        /(generate|create|draw|make|paint)\s+(an?\s+)?(image|img|picture|photo|art)/i.test(prompt) ||
+        /(image|img|picture|photo|art)\s*(generate|create|draw|make|paint)/i.test(prompt) ||
+        /(chobi|photo|image|img).*(banao|banaw|banai|generate|create|draw|make)/i.test(prompt);
       const isImageReq = !!slashImg || bnImg;
 
       if (isImageReq && !imageDataUrl) {
