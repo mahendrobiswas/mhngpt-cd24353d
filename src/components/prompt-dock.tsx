@@ -145,12 +145,6 @@ export function PromptDock({
               ref={ref}
               value={value}
               onChange={(e) => onChange(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  submit();
-                }
-              }}
               rows={1}
               placeholder={listening ? "শুনছি… কথা বলুন" : (placeholder ?? "Message MHN GPT…")}
               className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[0.95rem] text-foreground placeholder:text-muted-foreground/60 outline-none"
