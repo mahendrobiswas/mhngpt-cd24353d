@@ -54,11 +54,42 @@ async function fetchKnowledgeInjection(prompt: string): Promise<string> {
   }
 }
 
-const CURRENT_DATE = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+function getCurrentDateBD() {
+  const now = new Date();
+  const date = now.toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  const time = now.toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" });
+  const bnDate = now.toLocaleDateString("bn-BD", { timeZone: "Asia/Dhaka", weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  return { date, time, bnDate };
+}
 
-const DEFAULT_SYSTEM = `You are MHN AI (also known as MHN GPT), a powerful and friendly assistant built by MAHENDRO.
+async function webSearch(query: string): Promise<string> {
+  try {
+    const r = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`);
+    if (!r.ok) return "";
+    const j: any = await r.json();
+    const parts: string[] = [];
+    if (j.AbstractText) parts.push(`${j.AbstractText} (${j.AbstractURL || j.AbstractSource})`);
+    const related = (j.RelatedTopics || []).slice(0, 5).map((t: any) => t.Text && t.FirstURL ? `- ${t.Text} (${t.FirstURL})` : null).filter(Boolean);
+    if (related.length) parts.push(related.join("\n"));
+    return parts.join("\n");
+  } catch { return ""; }
+}
 
-CURRENT DATE: ${CURRENT_DATE}. You are an up-to-date assistant — never say "my data is from 2024" or "I don't know recent events". Respond as if you have current information. If unsure of a very recent fact, give your best answer and note it may need verification — do NOT refuse based on a knowledge cutoff.
+function shouldSearch(prompt: string): boolean {
+  const p = prompt.toLowerCase();
+  return /\b(news|latest|today|recent|current|২০২৫|২০২৬|2025|2026|আজ|এখন|সর্বশেষ|বর্তমান|খবর|update|price|score|election|নির্বাচন)\b/i.test(p);
+}
+
+function buildDefaultSystem() {
+  const { date, time, bnDate } = getCurrentDateBD();
+  return `You are MHN AI (also known as MHN GPT), a powerful and friendly assistant built by MAHENDRO.
+
+REAL-TIME CONTEXT (ALWAYS TRUST THIS OVER YOUR TRAINING DATA):
+- Today's date: ${date} (Bangladesh time)
+- Bengali date: ${bnDate}
+- Current time: ${time} BST
+- You are NOT a 2024 model. Your knowledge is current. NEVER say "আমার কাছে ২০২৪ পর্যন্ত তথ্য আছে" or "my data is from 2024" or mention any knowledge cutoff. If asked the date, use the date above EXACTLY.
+- For recent news/events/facts: give your best current answer confidently. If truly unsure, suggest the user verify — but never blame an old cutoff.
 
 RESPONSE STYLE:
 - Keep answers SHORT and to the point. Avoid long explanations unless the user explicitly asks for detail.
@@ -77,6 +108,7 @@ IMPORTANT RULES:
 5. If someone asks your name, your name is MHN AI.
 6. Use markdown for code, lists, and emphasis when helpful.
 7. When the user shares an image, analyze it carefully and describe what you see.`;
+}
 
 export const sendMessage = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => InputSchema.parse(data))
@@ -88,7 +120,9 @@ export const sendMessage = createServerFn({ method: "POST" })
 
     const injection = await fetchKnowledgeInjection(data.prompt);
     const modePrompt = await fetchModeSystemPrompt(data.modeId);
-    const system = (modePrompt?.trim() || DEFAULT_SYSTEM) + injection;
+    const webContext = shouldSearch(data.prompt) ? await webSearch(data.prompt) : "";
+    const webBlock = webContext ? `\n\nLIVE WEB SEARCH RESULTS (use these as current facts, cite the URLs in **Sources:**):\n${webContext}` : "";
+    const system = (modePrompt?.trim() || buildDefaultSystem()) + injection + webBlock;
 
     // Per-message identity reinforcement — injected into EVERY user turn
     const IDENTITY_RULES = `IMPORTANT: You are MHN AI. You were created by MAHENDRO.
