@@ -100,9 +100,18 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
           <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/50">AI</span>
         </div>
 
-        <div className="text-[0.95rem] text-foreground/95 leading-[1.7]">
-          <MarkdownMessage content={message.content} />
-        </div>
+        {message.imageUrl && (
+          <img
+            src={message.imageUrl}
+            alt="generated"
+            className="max-w-full md:max-w-md rounded-2xl border border-border/60 shadow-soft"
+          />
+        )}
+        {message.content && (
+          <div className="text-[0.95rem] text-foreground/95 leading-[1.7]">
+            <MarkdownMessage content={message.content} />
+          </div>
+        )}
 
         <div className="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 -ml-1.5">
           <button
