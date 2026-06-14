@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { completeOAuthHashLogin } from "@/lib/oauth-callback";
 
 export interface Profile {
   id: string;
@@ -110,7 +111,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     subscription = data.subscription;
 
     loadSettings().catch(() => undefined);
-    withTimeout(supabase.auth.getSession(), 5000).then(({ data: { session: s } }) => {
+    const restoreSession = async () => {
+      await completeOAuthHashLogin().catch((e) => console.warn("oauth hash login failed", e));
+      return withTimeout(supabase.auth.getSession(), 5000);
+    };
+    restoreSession().then(({ data: { session: s } }) => {
       applySession(s);
       setLoading(false);
     }).catch((e) => {

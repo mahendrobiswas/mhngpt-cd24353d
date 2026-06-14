@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
 import { supabase } from "@/integrations/supabase/client";
+import { completeOAuthHashLogin, hasOAuthHash } from "@/lib/oauth-callback";
 import logoAsset from "@/assets/team-mhn-logo.png.asset.json";
 
 function NotFoundComponent() {
@@ -140,6 +141,9 @@ function RootComponent() {
   useEffect(() => {
     let active = true;
     let subscription: { unsubscribe: () => void } | undefined;
+    if (hasOAuthHash()) {
+      completeOAuthHashLogin().catch((e) => console.warn("oauth callback failed", e));
+    }
     const subscribe = () => {
       if (!active || subscription) return;
       const { data } = supabase.auth.onAuthStateChange((event) => {
