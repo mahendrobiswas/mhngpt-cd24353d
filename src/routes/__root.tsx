@@ -129,7 +129,15 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head><HeadContent /></head>
-      <body>{children}<Scripts /></body>
+      <body>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var h=window.location.hash||"";var s=window.location.search||"";var p=window.location.pathname||"/";var hasOAuth=/#.*(?:access_token|refresh_token|error|error_description|token_type)=/.test(h)||/[?&](?:code|error)=/.test(s);if(hasOAuth&&p!=="/auth/callback"){window.location.replace("/auth/callback"+s+h);}}catch(e){console.error("[auth] Early OAuth redirect failed",e);}})();`,
+          }}
+        />
+        {children}
+        <Scripts />
+      </body>
     </html>
   );
 }

@@ -80,7 +80,10 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         /(image|img|picture|photo|art)\s*(generate|create|draw|make|paint)/i.test(prompt) ||
         /(chobi|photo|image|img).*(banao|banaw|banai|generate|create|draw|make)/i.test(prompt);
       const editImg = /(edit|modify|change|replace|remove|add|similar|variation|same style|same image|ছবি.*(এডিট|edit|পরিবর্তন|বদল|রিমুভ|মুছে|যোগ|একই রকম|মত|মতো)|এডিট|পরিবর্তন|বদলে|একই রকম|মত ছবি|মতো ছবি|এরকম ছবি|similar)/i.test(prompt);
-      const isImageReq = !!slashImg || bnImg || editImg;
+      const attachedEdit = !!imageDataUrl &&
+        !/(বিশ্লেষণ|বর্ণনা|কী আছে|কি আছে|describe|analy[sz]e|explain|identify|what is|what's)/i.test(prompt) &&
+        /(edit|এডিট|পরিবর্তন|বদল|সুন্দর|enhance|improve|background|ব্যাকগ্রাউন্ড|রিমুভ|remove|সরিয়ে|মুছে|যোগ|add|change|replace|similar|একই|মত|মতো|স্টাইল|style|color|কালার)/i.test(prompt);
+      const isImageReq = !!slashImg || bnImg || editImg || attachedEdit;
 
       if (isImageReq && !imageDataUrl) {
         const imgPrompt = slashImg ? prompt.slice(slashImg[0].length).trim() : prompt;
