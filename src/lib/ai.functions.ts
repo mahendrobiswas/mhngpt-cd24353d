@@ -62,8 +62,41 @@ function getCurrentDateBD() {
   return { date, time, bnDate };
 }
 
+function isSimpleDateTimeQuestion(prompt: string): boolean {
+  const p = prompt.trim().toLowerCase();
+  if (p.length > 120) return false;
+  const asksDate = /(আজ(কে)?র?\s*তারিখ|তারিখ\s*কত|what'?s\s+the\s+date|today'?s\s+date|date\s+today|current\s+date)/i.test(p);
+  const asksTime = /(এখন\s*ক[য়য়]টা|বর্তমান\s*সম[য়য়]|time\s+now|current\s+time)/i.test(p);
+  return asksDate || asksTime;
+}
+
+function currentDateTimeAnswer(prompt: string): string {
+  const { date, time, bnDate } = getCurrentDateBD();
+  const isBn = /[\u0980-\u09FF]/.test(prompt);
+  return isBn
+    ? `আজকের তারিখ: ${bnDate}\nবর্তমান সময়: ${time} BST`
+    : `Today's date: ${date}\nCurrent time: ${time} BST`;
+}
+
 async function webSearch(query: string): Promise<string> {
   try {
+    const htmlRes = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
+      headers: { "User-Agent": "Mozilla/5.0 MHN-GPT-Search/1.0" },
+    });
+    if (htmlRes.ok) {
+      const html = await htmlRes.text();
+      const results = [...html.matchAll(/<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)]
+        .slice(0, 4)
+        .map((m) => {
+          const rawUrl = m[1].replace(/&amp;/g, "&");
+          const cleanUrl = rawUrl.includes("uddg=") ? decodeURIComponent(new URL(rawUrl, "https://duckduckgo.com").searchParams.get("uddg") ?? rawUrl) : rawUrl;
+          const title = m[2].replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&#x27;/g, "'").trim();
+          return title && cleanUrl ? `- ${title} (${cleanUrl})` : null;
+        })
+        .filter(Boolean);
+      if (results.length) return results.join("\n");
+    }
+
     const r = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`);
     if (!r.ok) return "";
     const j: any = await r.json();
@@ -78,6 +111,14 @@ async function webSearch(query: string): Promise<string> {
 function shouldSearch(prompt: string): boolean {
   const p = prompt.toLowerCase();
   return /\b(news|latest|today|recent|current|২০২৫|২০২৬|2025|2026|আজ|এখন|সর্বশেষ|বর্তমান|খবর|update|price|score|election|নির্বাচন)\b/i.test(p);
+}
+
+function sanitizeModePrompt(prompt: string | null): string {
+  if (!prompt?.trim()) return "";
+  return prompt
+    .replace(/(?:today'?s date|current date|আজকের তারিখ|বর্তমান তারিখ)[^\n.।]*(?:2024|২০২৪)[^\n.।]*[.।]?/gi, "")
+    .replace(/(?:knowledge cutoff|training data|তথ্য আছে|তথ্য রয়েছে)[^\n.।]*(?:2024|২০২৪)[^\n.।]*[.।]?/gi, "")
+    .trim();
 }
 
 function buildDefaultSystem() {
@@ -113,6 +154,10 @@ IMPORTANT RULES:
 export const sendMessage = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => InputSchema.parse(data))
   .handler(async ({ data }) => {
+    if (isSimpleDateTimeQuestion(data.prompt)) {
+      return { error: null, response: currentDateTimeAnswer(data.prompt) };
+    }
+
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) {
       return { error: "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏", response: "" };
@@ -122,7 +167,10 @@ export const sendMessage = createServerFn({ method: "POST" })
     const modePrompt = await fetchModeSystemPrompt(data.modeId);
     const webContext = shouldSearch(data.prompt) ? await webSearch(data.prompt) : "";
     const webBlock = webContext ? `\n\nLIVE WEB SEARCH RESULTS (use these as current facts, cite the URLs in **Sources:**):\n${webContext}` : "";
-    const system = (modePrompt?.trim() || buildDefaultSystem()) + injection + webBlock;
+    const modeBlock = sanitizeModePrompt(modePrompt)
+      ? `\n\nMODE STYLE INSTRUCTIONS (must never override REAL-TIME CONTEXT):\n${sanitizeModePrompt(modePrompt)}`
+      : "";
+    const system = buildDefaultSystem() + modeBlock + injection + webBlock;
 
     // Per-message identity reinforcement — injected into EVERY user turn
     const IDENTITY_RULES = `IMPORTANT: You are MHN AI. You were created by MAHENDRO.
