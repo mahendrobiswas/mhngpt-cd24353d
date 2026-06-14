@@ -44,9 +44,10 @@ export async function streamImage(
         gatewayError = typeof payload.error === "string" ? payload.error : (payload.error.message ?? "Image generation failed");
         return;
       }
-      if (!payload.b64_json) return;
+      const b64 = payload.b64_json;
+      if (!b64) return;
       const isFinal = event.event === "image_generation.completed";
-      flushSync(() => onFrame(`data:${b64Mime(payload.b64_json)};base64,${payload.b64_json}`, isFinal));
+      flushSync(() => onFrame(`data:${b64Mime(b64)};base64,${b64}`, isFinal));
       if (isFinal) sawCompleted = true;
     },
   });
