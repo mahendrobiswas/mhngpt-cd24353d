@@ -93,7 +93,22 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         /(edit|এডিট|পরিবর্তন|বদল|সুন্দর|enhance|improve|background|ব্যাকগ্রাউন্ড|রিমুভ|remove|সরিয়ে|মুছে|যোগ|add|change|replace|similar|একই|মত|মতো|স্টাইল|style|color|কালার)/i.test(prompt);
       const isImageReq = !isMusicReq && (!!slashImg || bnImg || editImg || attachedEdit);
 
-      if (isImageReq && !imageDataUrl) {
+      if (isMusicReq) {
+        const musicPrompt = slashMusic ? prompt.slice(slashMusic[0].length).trim() : prompt;
+        const assistantId = newId();
+        pendingAssistantId = assistantId;
+        appendMessage(activeId, {
+          id: assistantId,
+          role: "assistant",
+          content: "মিউজিক তৈরি হচ্ছে… 🎵 (৩০-৬০ সেকেন্ড সময় লাগতে পারে)",
+          createdAt: Date.now(),
+        });
+        const audioUrl = await generateMusic(musicPrompt, 30);
+        updateMessage(activeId, assistantId, {
+          content: "এই নিন আপনার মিউজিক 🎵",
+          audioUrl,
+        });
+      } else if (isImageReq && !imageDataUrl) {
         const imgPrompt = slashImg ? prompt.slice(slashImg[0].length).trim() : prompt;
         const assistantId = newId();
         pendingAssistantId = assistantId;
