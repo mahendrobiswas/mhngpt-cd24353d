@@ -72,21 +72,40 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
     if (!profile) setFreeCount(incFreeCount());
 
     try {
-      const history = messages.slice(-12).map((m) => ({ role: m.role, content: m.content }));
-      // Read freshest active mode at send time (avoids any stale closure)
-      const currentMode = getActiveMode();
-      const res = await callAi({
-        data: {
-          prompt,
-          modeId: currentMode?.id,
-          history,
-          imageDataUrl,
-        },
-      });
-      const answer = res.error || !res.response
-        ? (res.error ?? "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏")
-        : res.response;
-      appendMessage(activeId, { id: newId(), role: "assistant", content: answer, createdAt: Date.now() });
+      // Detect image-generation intent
+      const slashImg = /^\/(image|img|imagine)\s+/i.exec(prompt);
+      const bnImg = /(ছবি|ইমেজ|ফটো)\s*(বানা|তৈরি|আঁক|দাও|বানিয়ে)/i.test(prompt) ||
+        /(generate|create|draw|make|paint)\s+(an?\s+)?(image|picture|photo|art)/i.test(prompt);
+      const isImageReq = !!slashImg || bnImg;
+
+      if (isImageReq && !imageDataUrl) {
+        const imgPrompt = slashImg ? prompt.slice(slashImg[0].length).trim() : prompt;
+        const res = await callImage({ data: { prompt: imgPrompt } });
+        if (res.error || !res.imageDataUrl) {
+          appendMessage(activeId, {
+            id: newId(), role: "assistant",
+            content: res.error ?? "ছবি তৈরি হয়নি 🙏",
+            createdAt: Date.now(),
+          });
+        } else {
+          appendMessage(activeId, {
+            id: newId(), role: "assistant",
+            content: "এই নিন আপনার ছবি 🎨",
+            imageUrl: res.imageDataUrl,
+            createdAt: Date.now(),
+          });
+        }
+      } else {
+        const history = messages.slice(-12).map((m) => ({ role: m.role, content: m.content }));
+        const currentMode = getActiveMode();
+        const res = await callAi({
+          data: { prompt, modeId: currentMode?.id, history, imageDataUrl },
+        });
+        const answer = res.error || !res.response
+          ? (res.error ?? "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏")
+          : res.response;
+        appendMessage(activeId, { id: newId(), role: "assistant", content: answer, createdAt: Date.now() });
+      }
     } catch {
       appendMessage(activeId, {
         id: newId(), role: "assistant",
