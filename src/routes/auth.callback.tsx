@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { AuroraBackground } from "@/components/aurora-background";
@@ -13,7 +13,6 @@ export const Route = createFileRoute("/auth/callback")({
 });
 
 function AuthCallbackPage() {
-  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,7 +38,7 @@ function AuthCallbackPage() {
         console.info("[auth] OAuth callback completed", { userId: session.user.id });
         cleanOAuthUrl();
         settled = true;
-        if (active) navigate({ to: "/", replace: true });
+        if (active) window.location.replace("/");
       } catch (e) {
         settled = true;
         const message = e instanceof Error ? e.message : "Google sign-in failed.";
@@ -56,7 +55,7 @@ function AuthCallbackPage() {
       active = false;
       clearTimeout(timeout);
     };
-  }, [navigate]);
+  }, []);
 
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-background px-4">

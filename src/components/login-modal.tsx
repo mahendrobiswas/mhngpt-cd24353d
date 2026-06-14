@@ -70,9 +70,13 @@ export function LoginModal({ open, onClose, reason }: LoginModalProps) {
         redirect_uri: getAuthCallbackUrl(),
         extraParams: { prompt: "select_account" },
       });
-      if (r.error) setErr(r.error.message || "Google sign-in failed");
+      if (r.error) {
+        console.error("[auth] Google sign-in failed", r.error);
+        setErr(r.error.message || "Google sign-in failed");
+      }
       else if (!r.redirected) onClose();
     } catch (e) {
+      console.error("[auth] Google sign-in failed", e);
       setErr(e instanceof Error ? e.message : "Google sign-in failed");
     } finally { setBusy(false); }
   };
@@ -82,7 +86,10 @@ export function LoginModal({ open, onClose, reason }: LoginModalProps) {
     if (!agree) return setErr("Please accept the Terms and Conditions");
     setBusy(true); setErr(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setErr(error.message);
+    if (error) {
+      console.error("[auth] Email sign-in failed", error);
+      setErr(error.message);
+    }
     else onClose();
     setBusy(false);
   };

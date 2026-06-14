@@ -111,24 +111,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const { data } = supabase.auth.onAuthStateChange((event, s) => {
-      console.info("[auth] State changed", event);
-      applySession(s);
-    });
-    subscription = data.subscription;
-
     loadSettings().catch(() => undefined);
     const restoreSession = async () => {
       return withTimeout(supabase.auth.getSession(), 5000);
     };
+    const subscribe = () => {
+      if (!active || subscription) return;
+      const { data } = supabase.auth.onAuthStateChange((event, s) => {
+        console.info("[auth] State changed", event, { hasSession: !!s, userId: s?.user?.id });
+        applySession(s);
+      });
+      subscription = data.subscription;
+    };
+
     restoreSession().then(({ data: { session: s } }) => {
       applySession(s);
       clearTimeout(failSafe);
       setLoading(false);
+      subscribe();
     }).catch((e) => {
       console.error("[auth] Session restoration failed", e);
       clearTimeout(failSafe);
       setLoading(false);
+      subscribe();
     });
     return () => {
       active = false;
