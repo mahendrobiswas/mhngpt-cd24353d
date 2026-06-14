@@ -17,7 +17,10 @@ export async function completeOAuthHashLogin() {
   if (!access_token || !refresh_token) return false;
 
   try {
-    const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+    const { error } = await Promise.race([
+      supabase.auth.setSession({ access_token, refresh_token }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("OAuth session timed out")), 8000)),
+    ]);
     if (error) throw error;
     return true;
   } finally {
