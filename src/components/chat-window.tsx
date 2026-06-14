@@ -69,6 +69,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
     setIsLoading(true);
 
     if (!profile) setFreeCount(incFreeCount());
+    let pendingAssistantId: string | null = null;
 
     try {
       // Detect image-generation intent
@@ -80,6 +81,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
       if (isImageReq && !imageDataUrl) {
         const imgPrompt = slashImg ? prompt.slice(slashImg[0].length).trim() : prompt;
         const assistantId = newId();
+        pendingAssistantId = assistantId;
         appendMessage(activeId, {
           id: assistantId,
           role: "assistant",
@@ -106,11 +108,12 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         appendMessage(activeId, { id: newId(), role: "assistant", content: answer, createdAt: Date.now() });
       }
     } catch (e) {
-      appendMessage(activeId, {
-        id: newId(), role: "assistant",
-        content: e instanceof Error && e.message ? e.message : "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏",
-        createdAt: Date.now(),
-      });
+      const content = e instanceof Error && e.message ? e.message : "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
+      if (pendingAssistantId) {
+        updateMessage(activeId, pendingAssistantId, { content, imageFinal: true });
+      } else {
+        appendMessage(activeId, { id: newId(), role: "assistant", content, createdAt: Date.now() });
+      }
     } finally {
       setIsLoading(false);
       abortRef.current = null;
