@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import { checkUsername, finalizeSignup } from "@/lib/account.functions";
+import { getAuthCallbackUrl } from "@/lib/oauth-callback";
 
 interface LoginModalProps {
   open: boolean;
@@ -66,7 +67,7 @@ export function LoginModal({ open, onClose, reason }: LoginModalProps) {
     setBusy(true); setErr(null);
     try {
       const r = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+        redirect_uri: getAuthCallbackUrl(),
         extraParams: { prompt: "select_account" },
       });
       if (r.error) setErr(r.error.message || "Google sign-in failed");

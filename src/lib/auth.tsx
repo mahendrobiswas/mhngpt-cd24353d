@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { completeOAuthHashLogin } from "@/lib/oauth-callback";
 
 export interface Profile {
   id: string;
@@ -91,6 +90,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     let subscription: { unsubscribe: () => void } | undefined;
+    const failSafe = setTimeout(() => {
+      if (!active) return;
+      console.error("[auth] Session restoration timed out");
+      setLoading(false);
+    }, 7_000);
 
     const applySession = (s: Session | null) => {
       if (!active) return;
@@ -107,23 +111,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => applySession(s));
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      console.info("[auth] State changed", event);
+      applySession(s);
+    });
     subscription = data.subscription;
 
     loadSettings().catch(() => undefined);
     const restoreSession = async () => {
-      await completeOAuthHashLogin().catch((e) => console.warn("oauth hash login failed", e));
       return withTimeout(supabase.auth.getSession(), 5000);
     };
     restoreSession().then(({ data: { session: s } }) => {
       applySession(s);
+      clearTimeout(failSafe);
       setLoading(false);
     }).catch((e) => {
-      console.warn("auth restore failed", e);
+      console.error("[auth] Session restoration failed", e);
+      clearTimeout(failSafe);
       setLoading(false);
     });
     return () => {
       active = false;
+      clearTimeout(failSafe);
       subscription?.unsubscribe();
     };
   }, [loadProfile, loadSettings]);
