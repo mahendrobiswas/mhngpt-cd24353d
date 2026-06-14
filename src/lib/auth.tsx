@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { AUTH_CALLBACK_PATH, cleanOAuthUrl, completeOAuthCallback, hasOAuthCallbackParams } from "@/lib/oauth-callback";
 
 export interface Profile {
   id: string;
@@ -113,6 +114,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     loadSettings().catch(() => undefined);
     const restoreSession = async () => {
+      if (typeof window !== "undefined" && window.location.pathname !== AUTH_CALLBACK_PATH && hasOAuthCallbackParams()) {
+        console.info("[auth] Repairing OAuth session from callback URL");
+        const repairedSession = await completeOAuthCallback();
+        cleanOAuthUrl(window.location.pathname || "/");
+        return { data: { session: repairedSession }, error: null };
+      }
       return withTimeout(supabase.auth.getSession(), 5000);
     };
     const subscribe = () => {
