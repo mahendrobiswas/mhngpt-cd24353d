@@ -1,0 +1,24 @@
+import { supabase } from "@/integrations/supabase/client";
+
+const OAUTH_HASH_KEYS = ["access_token", "refresh_token", "expires_in", "token_type"];
+
+export function hasOAuthHash(hash = typeof window !== "undefined" ? window.location.hash : "") {
+  if (!hash.startsWith("#")) return false;
+  const params = new URLSearchParams(hash.slice(1));
+  return OAUTH_HASH_KEYS.some((key) => params.has(key));
+}
+
+export async function completeOAuthHashLogin() {
+  if (typeof window === "undefined" || !hasOAuthHash()) return false;
+
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const access_token = params.get("access_token");
+  const refresh_token = params.get("refresh_token");
+  if (!access_token || !refresh_token) return false;
+
+  const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+  if (error) throw error;
+
+  window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+  return true;
+}
