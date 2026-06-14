@@ -28,6 +28,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
   const { profile, proSystemEnabled } = useAuth();
   const { active: activeMode } = useModes();
   const callAi = useServerFn(sendMessage);
+  const callImage = useServerFn(generateImage);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showLogin, setShowLogin] = useState<string | null>(null);
