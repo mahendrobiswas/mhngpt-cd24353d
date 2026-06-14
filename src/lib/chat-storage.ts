@@ -18,6 +18,8 @@ const THREADS_KEY = "mhn-gpt::threads";
 const USER_KEY = "mhn-gpt::user-name";
 
 const isBrowser = () => typeof window !== "undefined";
+const isPersistableImage = (url: string | undefined) =>
+  !url || !url.startsWith("data:") || url.length < 250_000;
 
 const isChatMessage = (value: unknown): value is ChatMessage => {
   if (!value || typeof value !== "object") return false;
@@ -38,7 +40,12 @@ const sanitizeThreads = (value: unknown): ChatThread[] => {
       id: typeof thread.id === "string" ? thread.id : "",
       title: typeof thread.title === "string" && thread.title.trim() ? thread.title : "New chat",
       updatedAt: typeof thread.updatedAt === "number" ? thread.updatedAt : Date.now(),
-      messages: Array.isArray(thread.messages) ? thread.messages.filter(isChatMessage) : [],
+      messages: Array.isArray(thread.messages)
+        ? thread.messages.filter(isChatMessage).map((msg) => ({
+            ...msg,
+            imageUrl: isPersistableImage(msg.imageUrl) ? msg.imageUrl : undefined,
+          }))
+        : [],
     }))
     .filter((thread) => thread.id);
 };
@@ -57,10 +64,15 @@ export const loadThreads = (): ChatThread[] => {
 
 export const saveThreads = (threads: ChatThread[]) => {
   if (!isBrowser()) return;
+  const safeThreads = sanitizeThreads(threads);
   try {
-    localStorage.setItem(THREADS_KEY, JSON.stringify(sanitizeThreads(threads)));
+    localStorage.setItem(THREADS_KEY, JSON.stringify(safeThreads));
   } catch {
-    localStorage.setItem(THREADS_KEY, JSON.stringify(sanitizeThreads(threads).slice(0, 20)));
+    try {
+      localStorage.setItem(THREADS_KEY, JSON.stringify(safeThreads.slice(0, 10)));
+    } catch {
+      localStorage.removeItem(THREADS_KEY);
+    }
   }
 };
 
