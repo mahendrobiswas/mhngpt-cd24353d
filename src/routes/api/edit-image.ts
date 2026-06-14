@@ -38,18 +38,26 @@ export const Route = createFileRoute("/api/edit-image")({
           return new Response(e instanceof Error ? e.message : "Invalid image data", { status: 400 });
         }
 
-        const form = new FormData();
-        form.append("model", "openai/gpt-image-2");
-        form.append("image", image);
-        form.append("prompt", input.prompt);
-        form.append("quality", "low");
-        form.append("size", "1024x1024");
-        form.append("n", "1");
-
-        const upstream = await fetch("https://ai.gateway.lovable.dev/v1/images/edits", {
+        const dataUrl = `data:${image.type};base64,${input.imageDataUrl.split(",")[1]}`;
+        const upstream = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
           method: "POST",
-          headers: { Authorization: `Bearer ${key}` },
-          body: form,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${key}`,
+          },
+          body: JSON.stringify({
+            model: "google/gemini-3.1-flash-image-preview",
+            messages: [
+              {
+                role: "user",
+                content: [
+                  { type: "text", text: input.prompt },
+                  { type: "image_url", image_url: { url: dataUrl } },
+                ],
+              },
+            ],
+            modalities: ["image", "text"],
+          }),
         });
 
         if (!upstream.ok) {
