@@ -14,7 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
 import { supabase } from "@/integrations/supabase/client";
-import { completeOAuthHashLogin, hasOAuthHash } from "@/lib/oauth-callback";
+import { AUTH_CALLBACK_PATH, hasOAuthCallbackParams } from "@/lib/oauth-callback";
 import logoAsset from "@/assets/team-mhn-logo.png.asset.json";
 
 function NotFoundComponent() {
@@ -141,8 +141,9 @@ function RootComponent() {
   useEffect(() => {
     let active = true;
     let subscription: { unsubscribe: () => void } | undefined;
-    if (hasOAuthHash()) {
-      completeOAuthHashLogin().catch((e) => console.warn("oauth callback failed", e));
+    if (hasOAuthCallbackParams() && window.location.pathname !== AUTH_CALLBACK_PATH) {
+      window.location.replace(`${AUTH_CALLBACK_PATH}${window.location.search}${window.location.hash}`);
+      return;
     }
     const subscribe = () => {
       if (!active || subscription) return;
@@ -157,7 +158,7 @@ function RootComponent() {
       subscription = data.subscription;
     };
 
-    supabase.auth.getSession().finally(subscribe);
+    supabase.auth.getSession().catch((e) => console.error("[auth] Root session read failed", e)).finally(subscribe);
     return () => {
       active = false;
       subscription?.unsubscribe();

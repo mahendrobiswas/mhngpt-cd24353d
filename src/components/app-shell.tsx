@@ -34,6 +34,15 @@ export function AppShell({ threadId }: AppShellProps) {
     return () => clearTimeout(t);
   }, []);
 
+  if (loading || booting) {
+    return (
+      <div className="relative flex h-screen w-full overflow-hidden">
+        <AuroraBackground />
+        <LoadingScreen />
+      </div>
+    );
+  }
+
   const handleNewChat = () => {
     const id = createThread();
     navigate({ to: "/$threadId", params: { threadId: id } });
@@ -63,8 +72,6 @@ export function AppShell({ threadId }: AppShellProps) {
       <AuroraBackground />
 
       <AnimatePresence>{booting && <LoadingScreen />}</AnimatePresence>
-      {/* keep `loading` referenced so unused-var lint stays quiet */}
-      <span hidden aria-hidden>{loading ? "" : ""}</span>
 
       <Sidebar
         threads={threads}
