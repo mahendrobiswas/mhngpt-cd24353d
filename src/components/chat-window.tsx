@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { useModes, getActiveMode } from "@/lib/modes-store";
 import { FREE_LIMIT, getFreeCount, incFreeCount } from "@/lib/free-limit";
 import { sendMessage } from "@/lib/ai.functions";
-import { generateImage } from "@/lib/image-gen.functions";
+import { streamImage } from "@/lib/stream-image";
 import { MessageBubble } from "./message-bubble";
 import { PromptDock } from "./prompt-dock";
 import { TypingIndicator } from "./typing-indicator";
@@ -24,11 +24,10 @@ interface ChatWindowProps {
 }
 
 export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
-  const { userName, getThread, appendMessage } = useChatStore();
+  const { userName, getThread, appendMessage, updateMessage } = useChatStore();
   const { profile, proSystemEnabled } = useAuth();
   const { active: activeMode } = useModes();
   const callAi = useServerFn(sendMessage);
-  const callImage = useServerFn(generateImage);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showLogin, setShowLogin] = useState<string | null>(null);
@@ -80,21 +79,21 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
 
       if (isImageReq && !imageDataUrl) {
         const imgPrompt = slashImg ? prompt.slice(slashImg[0].length).trim() : prompt;
-        const res = await callImage({ data: { prompt: imgPrompt } });
-        if (res.error || !res.imageDataUrl) {
-          appendMessage(activeId, {
-            id: newId(), role: "assistant",
-            content: res.error ?? "ছবি তৈরি হয়নি 🙏",
-            createdAt: Date.now(),
+        const assistantId = newId();
+        appendMessage(activeId, {
+          id: assistantId,
+          role: "assistant",
+          content: "ছবি তৈরি হচ্ছে… 🎨",
+          imageFinal: false,
+          createdAt: Date.now(),
+        });
+        await streamImage(imgPrompt, (imageUrl, isFinal) => {
+          updateMessage(activeId, assistantId, {
+            content: isFinal ? "এই নিন আপনার ছবি 🎨" : "ছবি তৈরি হচ্ছে… 🎨",
+            imageUrl,
+            imageFinal: isFinal,
           });
-        } else {
-          appendMessage(activeId, {
-            id: newId(), role: "assistant",
-            content: "এই নিন আপনার ছবি 🎨",
-            imageUrl: res.imageDataUrl,
-            createdAt: Date.now(),
-          });
-        }
+        });
       } else {
         const history = messages.slice(-12).map((m) => ({ role: m.role, content: m.content }));
         const currentMode = getActiveMode();
@@ -106,10 +105,10 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
           : res.response;
         appendMessage(activeId, { id: newId(), role: "assistant", content: answer, createdAt: Date.now() });
       }
-    } catch {
+    } catch (e) {
       appendMessage(activeId, {
         id: newId(), role: "assistant",
-        content: "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏",
+        content: e instanceof Error && e.message ? e.message : "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏",
         createdAt: Date.now(),
       });
     } finally {
