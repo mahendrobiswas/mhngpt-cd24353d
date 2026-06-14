@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { useModes, getActiveMode } from "@/lib/modes-store";
 import { FREE_LIMIT, getFreeCount, incFreeCount } from "@/lib/free-limit";
 import { sendMessage } from "@/lib/ai.functions";
+import { generateImage } from "@/lib/image-gen.functions";
 import { MessageBubble } from "./message-bubble";
 import { PromptDock } from "./prompt-dock";
 import { TypingIndicator } from "./typing-indicator";
