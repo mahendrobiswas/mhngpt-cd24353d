@@ -45,6 +45,7 @@ const sanitizeThreads = (value: unknown): ChatThread[] => {
         ? thread.messages.filter(isChatMessage).map((msg) => ({
             ...msg,
             imageUrl: isPersistableImage(msg.imageUrl) ? msg.imageUrl : undefined,
+            audioUrl: msg.audioUrl && msg.audioUrl.startsWith("data:") ? undefined : msg.audioUrl,
           }))
         : [],
     }))
