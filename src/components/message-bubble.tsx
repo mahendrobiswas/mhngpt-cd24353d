@@ -104,7 +104,7 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
           <img
             src={message.imageUrl}
             alt="generated"
-            className="max-w-full md:max-w-md rounded-2xl border border-border/60 shadow-soft"
+            className={`max-w-full md:max-w-md rounded-2xl border border-border/60 shadow-soft transition-[filter] duration-500 ${message.imageFinal === false ? "blur-2xl" : "blur-0"}`}
           />
         )}
         {message.content && (

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
-import { rememberAuthReturnPath, runOAuthWithTimeout, waitForRestoredSession } from "@/lib/auth-flow";
 import { MhnLogo } from "@/components/mhn-logo";
 import { AuroraBackground } from "@/components/aurora-background";
 import { useAuth } from "@/lib/auth";
@@ -29,17 +28,12 @@ function AuthPage() {
   const google = async () => {
     setBusy(true); setErr(null);
     try {
-      rememberAuthReturnPath();
-      const r = await runOAuthWithTimeout(lovable.auth.signInWithOAuth("google", {
+      const r = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: window.location.origin,
         extraParams: { prompt: "select_account" },
-      }));
+      });
       if (r.error) setErr(r.error.message || "Google sign-in failed");
-      else if (!r.redirected) {
-        const session = await waitForRestoredSession();
-        if (session) navigate({ to: "/", replace: true });
-        else setErr("Google sign-in did not complete. Please try again.");
-      }
+      else if (!r.redirected) navigate({ to: "/", replace: true });
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Google sign-in failed");
     } finally {
