@@ -38,6 +38,13 @@ function extractImageFromGatewayBody(body: string) {
   }
 }
 
+function b64Mime(b64: string) {
+  if (b64.startsWith("/9j/")) return "image/jpeg";
+  if (b64.startsWith("iVBOR")) return "image/png";
+  if (b64.startsWith("UklGR")) return "image/webp";
+  return "image/png";
+}
+
 export const Route = createFileRoute("/api/edit-image")({
   server: {
     handlers: {
@@ -67,7 +74,7 @@ export const Route = createFileRoute("/api/edit-image")({
             Authorization: `Bearer ${key}`,
           },
           body: JSON.stringify({
-            model: "google/gemini-2.5-flash-image",
+            model: "google/gemini-3.1-flash-image-preview",
             messages: [
               {
                 role: "user",
@@ -95,7 +102,7 @@ export const Route = createFileRoute("/api/edit-image")({
         const b64 = extractImageFromGatewayBody(body);
         if (!b64) return new Response("Image edit returned no image", { status: 502 });
 
-        return Response.json({ imageUrl: `data:image/png;base64,${b64}` });
+        return Response.json({ imageUrl: `data:${b64Mime(b64)};base64,${b64}` });
       },
     },
   },
