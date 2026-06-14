@@ -75,12 +75,20 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
     let pendingAssistantId: string | null = null;
 
     try {
+      // Detect TTS (voice) intent
+      const slashVoice = /^\/(voice|speak|tts|say)\s+/i.exec(prompt);
+      const bnVoice = /(ভয়েস|ভইস|কণ্ঠ|কন্ঠ)\s*(বানা|তৈরি|দাও|বানিয়ে|generate|create|make)/i.test(prompt) ||
+        /(এটা|এটি|এই কথা|এই টেক্সট|এই লেখা).*(পড়ে|পড়ো|বলো|বলে).*(শোনাও|দাও|শোনা)/i.test(prompt) ||
+        /(text\s*to\s*speech|tts)\b/i.test(prompt) ||
+        /(generate|create|make)\s+(a\s+)?(voice|speech|audio narration|narration)/i.test(prompt);
+      const isVoiceReq = !!slashVoice || bnVoice;
+
       // Detect music-generation intent
       const slashMusic = /^\/(music|song|gaan|gan)\s+/i.exec(prompt);
       const bnMusic = /(গান|মিউজিক|সঙ্গীত|সুর)\s*(বানা|তৈরি|দাও|বানিয়ে|generate|create)/i.test(prompt) ||
         /(generate|create|make|compose)\s+(a\s+)?(song|music|track|tune|melody|beat)/i.test(prompt) ||
         /(song|music|gaan|gan).*(banao|banaw|banai|generate|create|make)/i.test(prompt);
-      const isMusicReq = !!slashMusic || bnMusic;
+      const isMusicReq = !isVoiceReq && (!!slashMusic || bnMusic);
 
       // Detect image-generation intent
       const slashImg = /^\/(image|img|imagine)\s+/i.exec(prompt);
