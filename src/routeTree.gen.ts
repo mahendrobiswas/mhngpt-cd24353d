@@ -17,6 +17,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthIndexRouteImport } from './routes/auth.index'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as ApiGenerateSpeechRouteImport } from './routes/api/generate-speech'
 import { Route as ApiGenerateMusicRouteImport } from './routes/api/generate-music'
 import { Route as ApiGenerateImageRouteImport } from './routes/api/generate-image'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
@@ -66,6 +67,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/callback',
   path: '/callback',
   getParentRoute: () => AuthRoute,
+} as any)
+const ApiGenerateSpeechRoute = ApiGenerateSpeechRouteImport.update({
+  id: '/api/generate-speech',
+  path: '/api/generate-speech',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiGenerateMusicRoute = ApiGenerateMusicRouteImport.update({
   id: '/api/generate-music',
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/generate-image': typeof ApiGenerateImageRoute
   '/api/generate-music': typeof ApiGenerateMusicRoute
+  '/api/generate-speech': typeof ApiGenerateSpeechRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/auth/': typeof AuthIndexRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/generate-image': typeof ApiGenerateImageRoute
   '/api/generate-music': typeof ApiGenerateMusicRoute
+  '/api/generate-speech': typeof ApiGenerateSpeechRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/auth': typeof AuthIndexRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/generate-image': typeof ApiGenerateImageRoute
   '/api/generate-music': typeof ApiGenerateMusicRoute
+  '/api/generate-speech': typeof ApiGenerateSpeechRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/auth/': typeof AuthIndexRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/api/generate-image'
     | '/api/generate-music'
+    | '/api/generate-speech'
     | '/auth/callback'
     | '/email/unsubscribe'
     | '/auth/'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/api/generate-image'
     | '/api/generate-music'
+    | '/api/generate-speech'
     | '/auth/callback'
     | '/email/unsubscribe'
     | '/auth'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/api/generate-image'
     | '/api/generate-music'
+    | '/api/generate-speech'
     | '/auth/callback'
     | '/email/unsubscribe'
     | '/auth/'
@@ -241,6 +253,7 @@ export interface RootRouteChildren {
   ApiEditImageRoute: typeof ApiEditImageRoute
   ApiGenerateImageRoute: typeof ApiGenerateImageRoute
   ApiGenerateMusicRoute: typeof ApiGenerateMusicRoute
+  ApiGenerateSpeechRoute: typeof ApiGenerateSpeechRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -307,6 +320,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth/callback'
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof AuthRoute
+    }
+    '/api/generate-speech': {
+      id: '/api/generate-speech'
+      path: '/api/generate-speech'
+      fullPath: '/api/generate-speech'
+      preLoaderRoute: typeof ApiGenerateSpeechRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/generate-music': {
       id: '/api/generate-music'
@@ -395,6 +415,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEditImageRoute: ApiEditImageRoute,
   ApiGenerateImageRoute: ApiGenerateImageRoute,
   ApiGenerateMusicRoute: ApiGenerateMusicRoute,
+  ApiGenerateSpeechRoute: ApiGenerateSpeechRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,

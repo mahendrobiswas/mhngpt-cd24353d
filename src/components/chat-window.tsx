@@ -11,6 +11,7 @@ import { sendMessage } from "@/lib/ai.functions";
 import { streamImage } from "@/lib/stream-image";
 import { editImage } from "@/lib/image-edit";
 import { generateMusic } from "@/lib/generate-music";
+import { generateSpeech } from "@/lib/generate-speech";
 import { MessageBubble } from "./message-bubble";
 import { PromptDock } from "./prompt-dock";
 import { TypingIndicator } from "./typing-indicator";
@@ -74,12 +75,20 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
     let pendingAssistantId: string | null = null;
 
     try {
+      // Detect TTS (voice) intent
+      const slashVoice = /^\/(voice|speak|tts|say)\s+/i.exec(prompt);
+      const bnVoice = /(ভয়েস|ভইস|কণ্ঠ|কন্ঠ)\s*(বানা|তৈরি|দাও|বানিয়ে|generate|create|make)/i.test(prompt) ||
+        /(এটা|এটি|এই কথা|এই টেক্সট|এই লেখা).*(পড়ে|পড়ো|বলো|বলে).*(শোনাও|দাও|শোনা)/i.test(prompt) ||
+        /(text\s*to\s*speech|tts)\b/i.test(prompt) ||
+        /(generate|create|make)\s+(a\s+)?(voice|speech|audio narration|narration)/i.test(prompt);
+      const isVoiceReq = !!slashVoice || bnVoice;
+
       // Detect music-generation intent
       const slashMusic = /^\/(music|song|gaan|gan)\s+/i.exec(prompt);
       const bnMusic = /(গান|মিউজিক|সঙ্গীত|সুর)\s*(বানা|তৈরি|দাও|বানিয়ে|generate|create)/i.test(prompt) ||
         /(generate|create|make|compose)\s+(a\s+)?(song|music|track|tune|melody|beat)/i.test(prompt) ||
         /(song|music|gaan|gan).*(banao|banaw|banai|generate|create|make)/i.test(prompt);
-      const isMusicReq = !!slashMusic || bnMusic;
+      const isMusicReq = !isVoiceReq && (!!slashMusic || bnMusic);
 
       // Detect image-generation intent
       const slashImg = /^\/(image|img|imagine)\s+/i.exec(prompt);
@@ -91,9 +100,32 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
       const attachedEdit = !!imageDataUrl &&
         !/(বিশ্লেষণ|বর্ণনা|কী আছে|কি আছে|describe|analy[sz]e|explain|identify|what is|what's)/i.test(prompt) &&
         /(edit|এডিট|পরিবর্তন|বদল|সুন্দর|enhance|improve|background|ব্যাকগ্রাউন্ড|রিমুভ|remove|সরিয়ে|মুছে|যোগ|add|change|replace|similar|একই|মত|মতো|স্টাইল|style|color|কালার)/i.test(prompt);
-      const isImageReq = !isMusicReq && (!!slashImg || bnImg || editImg || attachedEdit);
+      const isImageReq = !isMusicReq && !isVoiceReq && (!!slashImg || bnImg || editImg || attachedEdit);
 
-      if (isMusicReq) {
+      if (isVoiceReq) {
+        let voiceText = slashVoice ? prompt.slice(slashVoice[0].length).trim() : prompt;
+        // Strip common command words to extract actual text to speak
+        voiceText = voiceText
+          .replace(/^(এটা|এটি|এই কথা|এই টেক্সট|এই লেখা)\s*/i, "")
+          .replace(/(কে\s*)?(ভয়েস|ভইস|কণ্ঠ|কন্ঠ|voice|speech|audio)\s*(বানিয়ে|বানা|তৈরি|দাও|generate|create|make)\s*(দাও|দে|করো)?/gi, "")
+          .replace(/(পড়ে|পড়ো|বলে|বলো)\s*(শোনাও|দাও|শোনা)/gi, "")
+          .replace(/^(text\s*to\s*speech|tts)\s*:?\s*/i, "")
+          .trim();
+        if (!voiceText) voiceText = prompt;
+        const assistantId = newId();
+        pendingAssistantId = assistantId;
+        appendMessage(activeId, {
+          id: assistantId,
+          role: "assistant",
+          content: "ভয়েস তৈরি হচ্ছে… 🎙️",
+          createdAt: Date.now(),
+        });
+        const audioUrl = await generateSpeech(voiceText);
+        updateMessage(activeId, assistantId, {
+          content: "এই নিন আপনার ভয়েস 🎙️",
+          audioUrl,
+        });
+      } else if (isMusicReq) {
         const musicPrompt = slashMusic ? prompt.slice(slashMusic[0].length).trim() : prompt;
         const assistantId = newId();
         pendingAssistantId = assistantId;
@@ -103,11 +135,21 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
           content: "মিউজিক তৈরি হচ্ছে… 🎵 (৩০-৬০ সেকেন্ড সময় লাগতে পারে)",
           createdAt: Date.now(),
         });
-        const audioUrl = await generateMusic(musicPrompt, 30);
-        updateMessage(activeId, assistantId, {
-          content: "এই নিন আপনার মিউজিক 🎵",
-          audioUrl,
-        });
+        try {
+          const audioUrl = await generateMusic(musicPrompt, 30);
+          updateMessage(activeId, assistantId, {
+            content: "এই নিন আপনার মিউজিক 🎵",
+            audioUrl,
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "";
+          const isPaywall = /paid_plan_required|payment_required|402/i.test(msg);
+          updateMessage(activeId, assistantId, {
+            content: isPaywall
+              ? "দুঃখিত 🙏 মিউজিক জেনারেশন এখন আমাদের ফ্রি প্ল্যানে উপলব্ধ নেই (ElevenLabs Music API শুধু পেইড প্ল্যানে কাজ করে)। তবে আপনি `/voice <text>` দিয়ে ভয়েস বা `/image <prompt>` দিয়ে ছবি বানাতে পারেন।"
+              : "মিউজিক বানাতে সমস্যা হয়েছে 😔 একটু পরে আবার চেষ্টা করুন।",
+          });
+        }
       } else if (isImageReq && !imageDataUrl) {
         const imgPrompt = slashImg ? prompt.slice(slashImg[0].length).trim() : prompt;
         const assistantId = newId();
