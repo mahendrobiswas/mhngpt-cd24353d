@@ -3,6 +3,7 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   imageUrl?: string;
+  imageFinal?: boolean;
   createdAt: number;
 }
 
