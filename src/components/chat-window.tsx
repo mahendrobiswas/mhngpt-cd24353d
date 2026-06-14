@@ -10,6 +10,7 @@ import { FREE_LIMIT, getFreeCount, incFreeCount } from "@/lib/free-limit";
 import { sendMessage } from "@/lib/ai.functions";
 import { streamImage } from "@/lib/stream-image";
 import { editImage } from "@/lib/image-edit";
+import { generateMusic } from "@/lib/generate-music";
 import { MessageBubble } from "./message-bubble";
 import { PromptDock } from "./prompt-dock";
 import { TypingIndicator } from "./typing-indicator";
@@ -73,6 +74,13 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
     let pendingAssistantId: string | null = null;
 
     try {
+      // Detect music-generation intent
+      const slashMusic = /^\/(music|song|gaan|gan)\s+/i.exec(prompt);
+      const bnMusic = /(গান|মিউজিক|সঙ্গীত|সুর)\s*(বানা|তৈরি|দাও|বানিয়ে|generate|create)/i.test(prompt) ||
+        /(generate|create|make|compose)\s+(a\s+)?(song|music|track|tune|melody|beat)/i.test(prompt) ||
+        /(song|music|gaan|gan).*(banao|banaw|banai|generate|create|make)/i.test(prompt);
+      const isMusicReq = !!slashMusic || bnMusic;
+
       // Detect image-generation intent
       const slashImg = /^\/(image|img|imagine)\s+/i.exec(prompt);
       const bnImg = /(ছবি|ইমেজ|ফটো)\s*(বানা|তৈরি|আঁক|দাও|বানিয়ে)/i.test(prompt) ||
@@ -83,9 +91,24 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
       const attachedEdit = !!imageDataUrl &&
         !/(বিশ্লেষণ|বর্ণনা|কী আছে|কি আছে|describe|analy[sz]e|explain|identify|what is|what's)/i.test(prompt) &&
         /(edit|এডিট|পরিবর্তন|বদল|সুন্দর|enhance|improve|background|ব্যাকগ্রাউন্ড|রিমুভ|remove|সরিয়ে|মুছে|যোগ|add|change|replace|similar|একই|মত|মতো|স্টাইল|style|color|কালার)/i.test(prompt);
-      const isImageReq = !!slashImg || bnImg || editImg || attachedEdit;
+      const isImageReq = !isMusicReq && (!!slashImg || bnImg || editImg || attachedEdit);
 
-      if (isImageReq && !imageDataUrl) {
+      if (isMusicReq) {
+        const musicPrompt = slashMusic ? prompt.slice(slashMusic[0].length).trim() : prompt;
+        const assistantId = newId();
+        pendingAssistantId = assistantId;
+        appendMessage(activeId, {
+          id: assistantId,
+          role: "assistant",
+          content: "মিউজিক তৈরি হচ্ছে… 🎵 (৩০-৬০ সেকেন্ড সময় লাগতে পারে)",
+          createdAt: Date.now(),
+        });
+        const audioUrl = await generateMusic(musicPrompt, 30);
+        updateMessage(activeId, assistantId, {
+          content: "এই নিন আপনার মিউজিক 🎵",
+          audioUrl,
+        });
+      } else if (isImageReq && !imageDataUrl) {
         const imgPrompt = slashImg ? prompt.slice(slashImg[0].length).trim() : prompt;
         const assistantId = newId();
         pendingAssistantId = assistantId;
