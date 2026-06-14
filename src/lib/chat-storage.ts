@@ -4,6 +4,7 @@ export interface ChatMessage {
   content: string;
   imageUrl?: string;
   imageFinal?: boolean;
+  audioUrl?: string;
   createdAt: number;
 }
 
