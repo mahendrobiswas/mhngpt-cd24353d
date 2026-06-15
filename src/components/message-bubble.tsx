@@ -1,7 +1,8 @@
 import { motion } from "framer-motion";
-import { Check, Copy, Volume2, VolumeX } from "lucide-react";
+import { Check, Copy, Download, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/chat-storage";
+import { downloadUrl } from "@/lib/image-utils";
 import { MarkdownMessage } from "./markdown-message";
 import { MhnLogo } from "./mhn-logo";
 
@@ -55,6 +56,10 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
     } catch {}
   };
 
+  const userImages = message.imageUrls?.length
+    ? message.imageUrls
+    : message.imageUrl ? [message.imageUrl] : [];
+
   // ─── USER MESSAGE ─── right-aligned, compact bubble, no avatar
   if (isUser) {
     return (
@@ -65,12 +70,25 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
         className="flex justify-end group"
       >
         <div className="flex max-w-[80%] flex-col items-end gap-1.5">
-          {message.imageUrl && (
-            <img
-              src={message.imageUrl}
-              alt="attachment"
-              className="max-h-72 rounded-2xl border border-border/60 object-cover shadow-soft"
-            />
+          {userImages.length > 0 && (
+            <div className={`grid gap-1.5 ${userImages.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+              {userImages.map((url, i) => (
+                <div key={i} className="relative group/img">
+                  <img
+                    src={url}
+                    alt="attachment"
+                    className="max-h-72 rounded-2xl border border-border/60 object-cover shadow-soft"
+                  />
+                  <button
+                    onClick={() => downloadUrl(url, `mhn-gpt-${Date.now()}.jpg`)}
+                    className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white opacity-0 group-hover/img:opacity-100 transition"
+                    title="Download"
+                  >
+                    <Download className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
           {message.content && (
             <div className="rounded-3xl rounded-tr-md bg-secondary/80 border border-border/40 px-4 py-2.5 text-[0.95rem] text-foreground shadow-sm">
@@ -101,18 +119,38 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
         </div>
 
         {message.imageUrl && (
-          <img
-            src={message.imageUrl}
-            alt="generated"
-            className={`max-w-full md:max-w-md rounded-2xl border border-border/60 shadow-soft transition-[filter] duration-500 ${message.imageFinal === false ? "blur-2xl" : "blur-0"}`}
-          />
+          <div className="relative inline-block group/img">
+            <img
+              src={message.imageUrl}
+              alt="generated"
+              className={`max-w-full md:max-w-md rounded-2xl border border-border/60 shadow-soft transition-[filter] duration-500 ${message.imageFinal === false ? "blur-2xl" : "blur-0"}`}
+            />
+            {message.imageFinal !== false && (
+              <button
+                onClick={() => downloadUrl(message.imageUrl!, `mhn-gpt-${Date.now()}.png`)}
+                className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white opacity-100 md:opacity-0 md:group-hover/img:opacity-100 transition shadow-lg backdrop-blur-sm"
+                title="ছবি ডাউনলোড করুন"
+              >
+                <Download className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         )}
         {message.audioUrl && (
-          <audio
-            src={message.audioUrl}
-            controls
-            className="w-full max-w-md rounded-xl"
-          />
+          <div className="flex items-center gap-2 max-w-md">
+            <audio
+              src={message.audioUrl}
+              controls
+              className="w-full rounded-xl"
+            />
+            <button
+              onClick={() => downloadUrl(message.audioUrl!, `mhn-gpt-${Date.now()}.mp3`)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground hover:bg-secondary/80 transition"
+              title="Download audio"
+            >
+              <Download className="h-4 w-4" />
+            </button>
+          </div>
         )}
         {message.content && (
           <div className="text-[0.95rem] text-foreground/95 leading-[1.7]">
@@ -137,6 +175,16 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
             {speaking ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             <span className="font-medium">{speaking ? "Stop" : "Listen"}</span>
           </button>
+          {message.imageUrl && message.imageFinal !== false && (
+            <button
+              onClick={() => downloadUrl(message.imageUrl!, `mhn-gpt-${Date.now()}.png`)}
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition"
+              title="Download image"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="font-medium">Save</span>
+            </button>
+          )}
         </div>
       </div>
     </motion.div>

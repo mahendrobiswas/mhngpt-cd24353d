@@ -1,18 +1,22 @@
 import { motion } from "framer-motion";
-import { ArrowUp, AudioLines, Mic, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, AudioLines, Mic, Paperclip, Square, X, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LiveVoice } from "./live-voice";
+import { compressImage } from "@/lib/image-utils";
 
 interface PromptDockProps {
   value: string;
   onChange: (v: string) => void;
-  onSubmit: (imageDataUrl?: string) => void;
+  onSubmit: (imageDataUrls?: string[]) => void;
   onStop?: () => void;
   isStreaming?: boolean;
   disabled?: boolean;
   placeholder?: string;
   inline?: boolean;
 }
+
+const MAX_IMAGES = 4;
+const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB raw upload
 
 export function PromptDock({
   value,
@@ -27,7 +31,8 @@ export function PromptDock({
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const recogRef = useRef<any>(null);
-  const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
+  const [images, setImages] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [listening, setListening] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
@@ -48,22 +53,36 @@ export function PromptDock({
   useEffect(() => { ref.current?.focus(); }, []);
 
   const submit = () => {
-    if (disabled || (!value.trim() && !imageDataUrl)) return;
-    const img = imageDataUrl ?? undefined;
-    setImageDataUrl(null);
-    onSubmit(img);
+    if (disabled || (!value.trim() && images.length === 0)) return;
+    const imgs = images.length ? images : undefined;
+    setImages([]);
+    onSubmit(imgs);
     requestAnimationFrame(() => ref.current?.focus());
   };
 
-  const handleFile = (file: File) => {
-    if (!file.type.startsWith("image/")) return;
-    if (file.size > 5 * 1024 * 1024) {
-      alert("Image must be under 5MB");
+  const handleFiles = async (files: FileList | File[]) => {
+    const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    if (!list.length) return;
+    const slots = MAX_IMAGES - images.length;
+    if (slots <= 0) {
+      alert(`সর্বোচ্চ ${MAX_IMAGES}টি ছবি পাঠানো যাবে`);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => setImageDataUrl(reader.result as string);
-    reader.readAsDataURL(file);
+    const picked = list.slice(0, slots);
+    const tooBig = picked.find((f) => f.size > MAX_FILE_BYTES);
+    if (tooBig) {
+      alert("প্রতিটি ছবি সর্বোচ্চ 20MB হতে পারবে");
+      return;
+    }
+    setUploading(true);
+    try {
+      const compressed = await Promise.all(picked.map((f) => compressImage(f)));
+      setImages((prev) => [...prev, ...compressed].slice(0, MAX_IMAGES));
+    } catch {
+      alert("ছবি প্রসেস করতে সমস্যা হয়েছে");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const toggleMic = () => {
@@ -96,7 +115,7 @@ export function PromptDock({
     r.start();
   };
 
-  const canSend = (!!value.trim() || !!imageDataUrl) && !disabled;
+  const canSend = (!!value.trim() || images.length > 0) && !disabled && !uploading;
 
   const wrapperClass = inline
     ? "w-full px-4"
@@ -110,15 +129,24 @@ export function PromptDock({
       <div className={innerClass}>
         <div className="ring-glow relative rounded-3xl glass-strong p-2 shadow-[0_8px_30px_oklch(0_0_0/0.35)] transition">
 
-          {imageDataUrl && (
-            <div className="relative inline-block m-2">
-              <img src={imageDataUrl} alt="" className="h-20 w-20 rounded-xl object-cover border border-border/60" />
-              <button
-                onClick={() => setImageDataUrl(null)}
-                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+          {(images.length > 0 || uploading) && (
+            <div className="flex flex-wrap gap-2 m-2">
+              {images.map((url, i) => (
+                <div key={i} className="relative inline-block">
+                  <img src={url} alt="" className="h-20 w-20 rounded-xl object-cover border border-border/60" />
+                  <button
+                    onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}
+                    className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              {uploading && (
+                <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-border/60 bg-white/5">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              )}
             </div>
           )}
           <div className="flex items-end gap-2">
@@ -126,13 +154,14 @@ export function PromptDock({
               ref={fileRef}
               type="file"
               accept="image/*"
+              multiple
               className="hidden"
               onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleFile(f);
+                if (e.target.files?.length) handleFiles(e.target.files);
                 e.target.value = "";
               }}
             />
+
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
