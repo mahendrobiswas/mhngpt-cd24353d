@@ -10,10 +10,14 @@ import {
   downloadFileAsDataUrl,
   CONTACT_KEYBOARD,
   REMOVE_KEYBOARD,
+  mainMenuKeyboard,
+  adminMenuKeyboard,
   notifyAdmin,
   isAdmin,
   TELEGRAM_ADMIN_CHAT_ID,
 } from "@/lib/telegram.server";
+
+const WEBSITE_URL = "https://mhngpt.xyz";
 
 function safeEqual(a: string, b: string): boolean {
   const A = Buffer.from(a);
@@ -32,7 +36,6 @@ function detectIntent(text: string): { kind: "image" | "voice" | "music" | "chat
   if (/^\/music\b/i.test(t) || /^\/song\b/i.test(t))
     return { kind: "music", prompt: t.replace(/^\/(music|song)\s*/i, "").trim() };
 
-  // Natural language - image
   if (
     /\b(generate|create|draw|make|paint)\s+(an?\s+)?(image|picture|photo|art)/i.test(lower) ||
     /\b(chobi|sobi)\s*(banao|ako|create)/i.test(lower) ||
@@ -41,7 +44,6 @@ function detectIntent(text: string): { kind: "image" | "voice" | "music" | "chat
     return { kind: "image", prompt: t };
   }
 
-  // Natural language - voice
   if (
     /\b(text\s*to\s*speech|read\s+(this|aloud)|speak\s+this)/i.test(lower) ||
     /(এটা\s*পড়ে?\s*শোনাও|ভয়েস\s*বানিয়ে?\s*দাও|কণ্ঠ\s*বানাও)/.test(t)
@@ -49,7 +51,6 @@ function detectIntent(text: string): { kind: "image" | "voice" | "music" | "chat
     return { kind: "voice", prompt: t.replace(/^(এটা\s*পড়ে?\s*শোনাও|ভয়েস\s*বানিয়ে?\s*দাও)/g, "").trim() || t };
   }
 
-  // Natural language - music
   if (/\b(generate|make|create)\s+(a\s+)?(music|song|tune)/i.test(lower) || /(গান|মিউজিক)\s*(বানাও|তৈরি|দাও)/.test(t)) {
     return { kind: "music", prompt: t };
   }
@@ -57,7 +58,7 @@ function detectIntent(text: string): { kind: "image" | "voice" | "music" | "chat
   return { kind: "chat", prompt: t };
 }
 
-// ===== Image generation (non-streaming variant for bot) =====
+// ===== Image =====
 async function generateImageBuffer(prompt: string): Promise<{ buf: Uint8Array | null; error?: string }> {
   const key = process.env.LOVABLE_API_KEY;
   if (!key) return { buf: null, error: "Image service unavailable" };
@@ -74,7 +75,9 @@ async function generateImageBuffer(prompt: string): Promise<{ buf: Uint8Array | 
   if (!res.ok) {
     const txt = await res.text().catch(() => "");
     console.error("image gen failed", res.status, txt);
-    return { buf: null, error: res.status === 402 ? "Credit শেষ 🙏" : "ছবি বানাতে পারলাম না 🙏" };
+    if (res.status === 429) return { buf: null, error: "একটু বেশি অনুরোধ হয়ে গেছে, একটু পরে চেষ্টা করুন 🙏" };
+    if (res.status === 402) return { buf: null, error: "AI ক্রেডিট ফুরিয়ে গেছে। Admin কে জানানো হয়েছে 🙏" };
+    return { buf: null, error: "ছবি বানাতে পারলাম না 🙏" };
   }
   const j: any = await res.json();
   const images = j?.choices?.[0]?.message?.images;
@@ -87,7 +90,7 @@ async function generateImageBuffer(prompt: string): Promise<{ buf: Uint8Array | 
 // ===== TTS =====
 async function generateSpeechBuffer(text: string): Promise<{ buf: Uint8Array | null; error?: string }> {
   const key = process.env.ELEVENLABS_API_KEY;
-  if (!key) return { buf: null, error: "Voice service unavailable" };
+  if (!key) return { buf: null, error: "🔊 Voice ফিচার এখন উপলব্ধ নেই (ElevenLabs সেট আপ হয়নি) 🙏" };
   const res = await fetch(
     "https://api.elevenlabs.io/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL?output_format=mp3_44100_128",
     {
@@ -110,7 +113,7 @@ async function generateSpeechBuffer(text: string): Promise<{ buf: Uint8Array | n
 // ===== Music =====
 async function generateMusicBuffer(prompt: string): Promise<{ buf: Uint8Array | null; error?: string }> {
   const key = process.env.ELEVENLABS_API_KEY;
-  if (!key) return { buf: null, error: "Music service unavailable" };
+  if (!key) return { buf: null, error: "🎵 Music ফিচার এখন উপলব্ধ নেই 🙏" };
   const res = await fetch("https://api.elevenlabs.io/v1/music", {
     method: "POST",
     headers: { "xi-api-key": key, "Content-Type": "application/json" },
@@ -119,19 +122,18 @@ async function generateMusicBuffer(prompt: string): Promise<{ buf: Uint8Array | 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     if (detail.includes("paid_plan_required")) {
-      return { buf: null, error: "🎵 দুঃখিত, মিউজিক জেনারেশন ফিচারটি ElevenLabs এর paid plan এর প্রয়োজন। আপাতত এটা উপলব্ধ নেই 🙏" };
+      return { buf: null, error: "🎵 দুঃখিত, মিউজিক জেনারেশন ElevenLabs paid plan লাগে। আপাতত উপলব্ধ নেই 🙏" };
     }
     return { buf: null, error: "মিউজিক বানাতে পারলাম না 🙏" };
   }
   return { buf: Uint8Array.from(Buffer.from(await res.arrayBuffer())) };
 }
 
-// ===== Main handler =====
+// ===== Route =====
 export const Route = createFileRoute("/api/public/telegram/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Verify Telegram secret
         let expectedSecret: string;
         try {
           expectedSecret = deriveWebhookSecret();
@@ -160,7 +162,6 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
         const fromId: number = message.from?.id ?? chatId;
         const text: string = (message.text || message.caption || "").trim();
 
-        // Always respond 200 fast — handle async, but await to complete in serverless
         try {
           await handleMessage({ message, chatId, fromId, text, updateId });
         } catch (e) {
@@ -176,6 +177,7 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
   },
 });
 
+// ===== DB helpers =====
 async function getDb() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
@@ -191,7 +193,7 @@ async function logUpdate(updateId: number, telegramId: number, chatId: number, t
 async function getUser(telegramId: number) {
   const db = await getDb();
   const { data } = await db.from("telegram_users").select("*").eq("telegram_id", telegramId).maybeSingle();
-  return data;
+  return data as any;
 }
 
 async function upsertUser(telegramId: number, patch: Record<string, any>) {
@@ -202,6 +204,11 @@ async function upsertUser(telegramId: number, patch: Record<string, any>) {
   );
 }
 
+async function setPending(telegramId: number, action: string | null) {
+  const db = await getDb();
+  await db.from("telegram_users").update({ pending_action: action }).eq("telegram_id", telegramId);
+}
+
 async function getHistory(telegramId: number, limit = 10) {
   const db = await getDb();
   const { data } = await db
@@ -210,7 +217,7 @@ async function getHistory(telegramId: number, limit = 10) {
     .eq("telegram_id", telegramId)
     .order("created_at", { ascending: false })
     .limit(limit);
-  return (data ?? []).reverse().map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+  return (data ?? []).reverse().map((m: any) => ({ role: m.role as "user" | "assistant", content: m.content }));
 }
 
 async function appendHistory(telegramId: number, role: "user" | "assistant", content: string) {
@@ -218,6 +225,12 @@ async function appendHistory(telegramId: number, role: "user" | "assistant", con
   await db.from("telegram_chat_history").insert({ telegram_id: telegramId, role, content: content.slice(0, 4000) });
 }
 
+async function clearHistory(telegramId: number) {
+  const db = await getDb();
+  await db.from("telegram_chat_history").delete().eq("telegram_id", telegramId);
+}
+
+// ===== Main handler =====
 async function handleMessage({
   message,
   chatId,
@@ -234,8 +247,11 @@ async function handleMessage({
   await logUpdate(updateId, fromId, chatId, text, message);
 
   const existing = await getUser(fromId);
+  const isAdminUser = isAdmin(fromId);
 
-  // Update profile bits
+  // Track first contact for new users
+  const isNewUser = !existing;
+
   await upsertUser(fromId, {
     first_name: message.from?.first_name ?? existing?.first_name ?? null,
     last_name: message.from?.last_name ?? existing?.last_name ?? null,
@@ -243,74 +259,92 @@ async function handleMessage({
   });
 
   if (existing?.is_banned) {
-    await sendMessage(chatId, "🚫 আপনাকে ব্যান করা হয়েছে।");
+    await sendMessage(chatId, "🚫 আপনাকে ব্যান করা হয়েছে।", { reply_markup: REMOVE_KEYBOARD });
     return;
   }
 
-  // Admin commands
-  if (isAdmin(fromId) && text.startsWith("/")) {
-    if (await handleAdminCommand(chatId, text)) return;
+  // Notify admin about new users
+  if (isNewUser && !isAdminUser) {
+    const name = [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" ") || "Unknown";
+    const uname = message.from?.username ? `@${message.from.username}` : "—";
+    await notifyAdmin(`🆕 *New bot user*\n\n👤 ${name}\n🔗 ${uname}\n🆔 \`${fromId}\``);
   }
 
-  // Contact handler
+  // Contact (optional, just saves phone)
   if (message.contact) {
     const phone = message.contact.phone_number as string;
     const contactUserId = message.contact.user_id;
-    // Only accept own contact
-    if (contactUserId && contactUserId !== fromId) {
-      await sendMessage(chatId, "❗ দয়া করে আপনার নিজের contact share করুন।", { reply_markup: CONTACT_KEYBOARD });
-      return;
-    }
-    const wasVerified = existing?.is_verified;
-    await upsertUser(fromId, { phone, is_verified: true });
-    await sendMessage(
-      chatId,
-      `✅ *ভেরিফিকেশন সম্পন্ন!*\n\n📱 ${phone}\n\nএখন আপনি MHN AI ব্যবহার করতে পারবেন।\n\n💬 যেকোনো প্রশ্ন লিখুন\n🎨 ছবি বানাতে: \`/image cat in space\`\n🔊 ভয়েস: \`/voice আপনার টেক্সট\`\n🎵 গান: \`/music happy lofi\`\n\n/help — সব কমান্ড দেখুন`,
-      { reply_markup: REMOVE_KEYBOARD },
-    );
-    if (!wasVerified) {
+    if (!contactUserId || contactUserId === fromId) {
+      await upsertUser(fromId, { phone, is_verified: true });
+      await sendMessage(chatId, `✅ Phone saved: \`${phone}\``, { reply_markup: mainMenuKeyboard(isAdminUser) });
       const name = [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" ") || "Unknown";
-      const uname = message.from?.username ? `@${message.from.username}` : "—";
-      await notifyAdmin(
-        `🆕 *New verified user*\n\n👤 ${name}\n🔗 ${uname}\n🆔 \`${fromId}\`\n📱 \`${phone}\``,
-      );
+      await notifyAdmin(`📱 *Phone shared*\n\n👤 ${name}\n🆔 \`${fromId}\`\n📱 \`${phone}\``);
     }
     return;
   }
 
-  // /start
+  // ===== Menu button handlers (work as plain text from reply keyboard) =====
+  const adminMenu = await handleAdminMenu(fromId, chatId, text, existing);
+  if (adminMenu) return;
+
+  const menu = await handleMainMenu(fromId, chatId, text, isAdminUser);
+  if (menu) return;
+
+  // ===== Slash commands =====
   if (text === "/start" || text.startsWith("/start ")) {
-    if (existing?.is_verified && existing?.phone) {
-      await sendMessage(chatId, `স্বাগতম, ${message.from?.first_name ?? "বন্ধু"}! 👋\n\nআপনি verified ✅\n\n/help — সব কমান্ড`);
-    } else {
-      await sendMessage(
-        chatId,
-        `🤖 *MHN AI Bot এ স্বাগতম!*\n\nব্যবহার করার আগে দয়া করে নিচের বাটন চেপে আপনার contact share করুন।\n\n🔒 আপনার ফোন নাম্বার শুধু verification এর জন্য সংরক্ষণ করা হবে।`,
-        { reply_markup: CONTACT_KEYBOARD },
-      );
-    }
+    await setPending(fromId, null);
+    const greeting = `🤖 *MHN AI Bot এ স্বাগতম${message.from?.first_name ? ", " + message.from.first_name : ""}!* 👋
+
+আমি MHN AI — MAHENDRO এর তৈরি AI assistant।
+নিচের menu থেকে বেছে নিন অথবা সরাসরি প্রশ্ন লিখুন।
+
+💬 চ্যাট করুন যেকোনো ভাষায়
+🎨 ছবি বানান
+🔊 ভয়েস তৈরি করুন
+📸 ছবি analyze করান
+
+🌐 ওয়েবসাইট: ${WEBSITE_URL}`;
+    await sendMessage(chatId, greeting, { reply_markup: mainMenuKeyboard(isAdminUser) });
     return;
   }
 
-  if (text === "/help") {
+  if (text === "/help" || text === "❓ Help") {
     await sendMessage(
       chatId,
-      `📚 *Commands*\n\n💬 যেকোনো প্রশ্ন লিখলে AI উত্তর দিবে\n🎨 \`/image <prompt>\` — ছবি বানান\n🔊 \`/voice <text>\` — টেক্সট-টু-স্পিচ\n🎵 \`/music <prompt>\` — গান (paid)\n📸 ছবি পাঠালে AI সেটা analyze করবে\n/start — শুরু থেকে\n/help — এই মেসেজ${isAdmin(fromId) ? "\n\n👑 *Admin*\n/stats /users /broadcast <msg> /ban <id> /unban <id>" : ""}`,
+      `📚 *Help*
+
+💬 যেকোনো প্রশ্ন লিখুন — AI উত্তর দিবে
+🎨 \`/image <prompt>\` — ছবি বানান
+🔊 \`/voice <text>\` — Text-to-Speech
+🎵 \`/music <prompt>\` — Music (paid plan needed)
+📸 ছবি পাঠালে AI analyze করবে
+🔄 \`/new\` — নতুন chat শুরু করুন
+📞 \`/contact\` — Phone share করুন (optional)
+
+🌐 Website: ${WEBSITE_URL}${isAdminUser ? "\n\n👑 *Admin*\n/stats /users /broadcast <msg> /ban <id> /unban <id> /grantpro <id> /revokepro <id>" : ""}`,
+      { reply_markup: mainMenuKeyboard(isAdminUser) },
     );
     return;
   }
 
-  // Require verification for everything else
-  if (!existing?.is_verified) {
-    await sendMessage(
-      chatId,
-      "🔒 ব্যবহার করার আগে দয়া করে contact share করে verify করুন।",
-      { reply_markup: CONTACT_KEYBOARD },
-    );
+  if (text === "/new" || text === "💬 New Chat") {
+    await clearHistory(fromId);
+    await setPending(fromId, null);
+    await sendMessage(chatId, "🆕 নতুন chat শুরু হলো। কী জিজ্ঞেস করবেন?", { reply_markup: mainMenuKeyboard(isAdminUser) });
     return;
   }
 
-  // Increment telegram user message count (best-effort)
+  if (text === "/contact") {
+    await sendMessage(chatId, "📱 Phone share করতে নিচের button চাপুন (optional)।", { reply_markup: CONTACT_KEYBOARD });
+    return;
+  }
+
+  // Admin slash commands
+  if (isAdminUser && text.startsWith("/")) {
+    if (await handleAdminCommand(chatId, text)) return;
+  }
+
+  // ===== Increment message count =====
   try {
     const db = await getDb();
     await db
@@ -319,7 +353,26 @@ async function handleMessage({
       .eq("telegram_id", fromId);
   } catch {}
 
-  // Photo input → AI vision
+  // ===== Pending action from menu (image/voice/music/photo) =====
+  const pending = existing?.pending_action as string | null | undefined;
+
+  if (pending === "image" && text) {
+    await setPending(fromId, null);
+    await runImage(chatId, text, isAdminUser);
+    return;
+  }
+  if (pending === "voice" && text) {
+    await setPending(fromId, null);
+    await runVoice(chatId, text, isAdminUser);
+    return;
+  }
+  if (pending === "music" && text) {
+    await setPending(fromId, null);
+    await runMusic(chatId, text, isAdminUser);
+    return;
+  }
+
+  // ===== Photo input → AI vision =====
   if (message.photo && Array.isArray(message.photo) && message.photo.length) {
     const largest = message.photo[message.photo.length - 1];
     const dataUrl = await downloadFileAsDataUrl(largest.file_id, "image/jpeg");
@@ -333,54 +386,47 @@ async function handleMessage({
     const reply = await callAI(prompt, history, [dataUrl]);
     await appendHistory(fromId, "user", `[image] ${prompt}`);
     await appendHistory(fromId, "assistant", reply);
-    await sendMessage(chatId, reply);
+    await sendMessage(chatId, reply, { reply_markup: mainMenuKeyboard(isAdminUser) });
     return;
   }
 
   if (!text) return;
 
-  // Voice note input → STT then chat? Skip for now, just acknowledge
   if (message.voice) {
-    await sendMessage(chatId, "🎙️ এখন শুধু টেক্সট, ছবি বুঝতে পারি। ভয়েস ইনপুট খুব শীঘ্রই আসছে!");
+    await sendMessage(chatId, "🎙️ আপাতত শুধু টেক্সট আর ছবি বুঝতে পারি। ভয়েস ইনপুট শীঘ্রই আসছে!");
     return;
   }
 
+  // ===== Intent =====
   const intent = detectIntent(text);
 
   if (intent.kind === "image") {
     if (!intent.prompt) {
-      await sendMessage(chatId, "🎨 কী আঁকব? উদাহরণ: `/image a cat astronaut in space`");
+      await setPending(fromId, "image");
+      await sendMessage(chatId, "🎨 কী আঁকব? এখন আপনার পরের মেসেজে বর্ণনা লিখুন।");
       return;
     }
-    await sendChatAction(chatId, "upload_photo");
-    const { buf, error } = await generateImageBuffer(intent.prompt);
-    if (!buf) return sendMessage(chatId, error ?? "ছবি বানাতে পারলাম না 🙏");
-    await sendPhotoBuffer(chatId, buf, `🎨 ${intent.prompt.slice(0, 200)}`);
+    await runImage(chatId, intent.prompt, isAdminUser);
     return;
   }
 
   if (intent.kind === "voice") {
-    const speakText = intent.prompt;
-    if (!speakText) {
-      await sendMessage(chatId, "🔊 কী বলব? উদাহরণ: `/voice Hello, how are you?`");
+    if (!intent.prompt) {
+      await setPending(fromId, "voice");
+      await sendMessage(chatId, "🔊 কী বলব? পরের মেসেজে text লিখুন।");
       return;
     }
-    await sendChatAction(chatId, "upload_voice");
-    const { buf, error } = await generateSpeechBuffer(speakText.slice(0, 2000));
-    if (!buf) return sendMessage(chatId, error ?? "ভয়েস বানাতে পারলাম না 🙏");
-    await sendAudioBuffer(chatId, buf, `🔊 ${speakText.slice(0, 100)}`, "voice.mp3");
+    await runVoice(chatId, intent.prompt, isAdminUser);
     return;
   }
 
   if (intent.kind === "music") {
     if (!intent.prompt) {
-      await sendMessage(chatId, "🎵 কেমন গান? উদাহরণ: `/music chill lofi beat`");
+      await setPending(fromId, "music");
+      await sendMessage(chatId, "🎵 কেমন গান? পরের মেসেজে বর্ণনা লিখুন।");
       return;
     }
-    await sendChatAction(chatId, "upload_voice");
-    const { buf, error } = await generateMusicBuffer(intent.prompt);
-    if (!buf) return sendMessage(chatId, error ?? "মিউজিক বানাতে পারলাম না 🙏");
-    await sendAudioBuffer(chatId, buf, `🎵 ${intent.prompt.slice(0, 100)}`, "music.mp3");
+    await runMusic(chatId, intent.prompt, isAdminUser);
     return;
   }
 
@@ -390,9 +436,311 @@ async function handleMessage({
   const reply = await callAI(text, history);
   await appendHistory(fromId, "user", text);
   await appendHistory(fromId, "assistant", reply);
-  await sendMessage(chatId, reply);
+  await sendMessage(chatId, reply, { reply_markup: mainMenuKeyboard(isAdminUser) });
 }
 
+async function runImage(chatId: number, prompt: string, isAdminUser: boolean) {
+  await sendChatAction(chatId, "upload_photo");
+  const { buf, error } = await generateImageBuffer(prompt);
+  if (!buf) {
+    await sendMessage(chatId, error ?? "ছবি বানাতে পারলাম না 🙏", { reply_markup: mainMenuKeyboard(isAdminUser) });
+    return;
+  }
+  await sendPhotoBuffer(chatId, buf, `🎨 ${prompt.slice(0, 200)}`, { reply_markup: JSON.stringify(mainMenuKeyboard(isAdminUser)) });
+}
+
+async function runVoice(chatId: number, text: string, isAdminUser: boolean) {
+  await sendChatAction(chatId, "upload_voice");
+  const { buf, error } = await generateSpeechBuffer(text.slice(0, 2000));
+  if (!buf) {
+    await sendMessage(chatId, error ?? "ভয়েস বানাতে পারলাম না 🙏", { reply_markup: mainMenuKeyboard(isAdminUser) });
+    return;
+  }
+  await sendAudioBuffer(chatId, buf, `🔊 ${text.slice(0, 100)}`, "voice.mp3", { reply_markup: JSON.stringify(mainMenuKeyboard(isAdminUser)) });
+}
+
+async function runMusic(chatId: number, prompt: string, isAdminUser: boolean) {
+  await sendChatAction(chatId, "upload_voice");
+  const { buf, error } = await generateMusicBuffer(prompt);
+  if (!buf) {
+    await sendMessage(chatId, error ?? "মিউজিক বানাতে পারলাম না 🙏", { reply_markup: mainMenuKeyboard(isAdminUser) });
+    return;
+  }
+  await sendAudioBuffer(chatId, buf, `🎵 ${prompt.slice(0, 100)}`, "music.mp3", { reply_markup: JSON.stringify(mainMenuKeyboard(isAdminUser)) });
+}
+
+// ===== Main menu handlers =====
+async function handleMainMenu(fromId: number, chatId: number, text: string, isAdminUser: boolean): Promise<boolean> {
+  switch (text) {
+    case "🎨 Image":
+      await setPending(fromId, "image");
+      await sendMessage(chatId, "🎨 কী আঁকব? পরের মেসেজে ছবির বর্ণনা লিখুন।\n\nউদাহরণ: `a cat astronaut on the moon`");
+      return true;
+    case "🔊 Voice":
+      await setPending(fromId, "voice");
+      await sendMessage(chatId, "🔊 কী বলব? পরের মেসেজে টেক্সট লিখুন।");
+      return true;
+    case "🎵 Music":
+      await setPending(fromId, "music");
+      await sendMessage(chatId, "🎵 কেমন গান? পরের মেসেজে বর্ণনা লিখুন।\n\nউদাহরণ: `chill lofi beat`");
+      return true;
+    case "📸 Analyze Photo":
+      await sendMessage(chatId, "📸 যে ছবি analyze করাতে চান সেটি পাঠান (caption এ প্রশ্ন লিখতে পারেন)।");
+      return true;
+    case "📊 My Usage": {
+      const u = await getUser(fromId);
+      await sendMessage(
+        chatId,
+        `📊 *আপনার ব্যবহার*\n\n💬 Messages: ${u?.message_count ?? 0}\n📱 Phone: ${u?.phone ?? "—"}\n🆔 ID: \`${fromId}\``,
+        { reply_markup: mainMenuKeyboard(isAdminUser) },
+      );
+      return true;
+    }
+    case "🌐 Website":
+      await sendMessage(chatId, `🌐 আমাদের website এ যান:\n${WEBSITE_URL}`, { reply_markup: mainMenuKeyboard(isAdminUser) });
+      return true;
+    case "👑 Admin Panel":
+      if (isAdminUser) {
+        await sendMessage(chatId, "👑 *Admin Panel*\n\nনিচের menu থেকে action বেছে নিন।", { reply_markup: adminMenuKeyboard() });
+        return true;
+      }
+      return false;
+  }
+  return false;
+}
+
+// ===== Admin menu (reply-keyboard driven) =====
+async function handleAdminMenu(fromId: number, chatId: number, text: string, existing: any): Promise<boolean> {
+  if (!isAdmin(fromId)) return false;
+
+  // Pending admin actions (text follows the button tap)
+  const pending = existing?.pending_action as string | null | undefined;
+  if (pending === "admin_broadcast" && text) {
+    await setPending(fromId, null);
+    await runBroadcast(chatId, text);
+    return true;
+  }
+  if (pending === "admin_ban" && text) {
+    await setPending(fromId, null);
+    const id = Number(text.trim());
+    if (!id) await sendMessage(chatId, "❗ Valid telegram ID দিন।", { reply_markup: adminMenuKeyboard() });
+    else {
+      const db = await getDb();
+      await db.from("telegram_users").update({ is_banned: true }).eq("telegram_id", id);
+      await sendMessage(chatId, `🚫 Banned \`${id}\``, { reply_markup: adminMenuKeyboard() });
+    }
+    return true;
+  }
+  if (pending === "admin_unban" && text) {
+    await setPending(fromId, null);
+    const id = Number(text.trim());
+    if (!id) await sendMessage(chatId, "❗ Valid telegram ID দিন।", { reply_markup: adminMenuKeyboard() });
+    else {
+      const db = await getDb();
+      await db.from("telegram_users").update({ is_banned: false }).eq("telegram_id", id);
+      await sendMessage(chatId, `✅ Unbanned \`${id}\``, { reply_markup: adminMenuKeyboard() });
+    }
+    return true;
+  }
+  if (pending === "admin_grantpro" && text) {
+    await setPending(fromId, null);
+    const id = Number(text.trim());
+    if (!id) {
+      await sendMessage(chatId, "❗ Valid telegram ID দিন।", { reply_markup: adminMenuKeyboard() });
+    } else {
+      try {
+        await sendMessagePlain(id, "💎 অভিনন্দন! আপনাকে Pro access দেওয়া হয়েছে 🎉");
+        await sendMessage(chatId, `💎 Pro notification sent to \`${id}\``, { reply_markup: adminMenuKeyboard() });
+      } catch {
+        await sendMessage(chatId, "❌ User কে message দিতে পারলাম না।", { reply_markup: adminMenuKeyboard() });
+      }
+    }
+    return true;
+  }
+  if (pending === "admin_notify" && text) {
+    await setPending(fromId, null);
+    await runBroadcast(chatId, `🔔 *Notification*\n\n${text}`);
+    return true;
+  }
+
+  switch (text) {
+    case "⬅️ Back to Main":
+      await setPending(fromId, null);
+      await sendMessage(chatId, "🏠 Main menu", { reply_markup: mainMenuKeyboard(true) });
+      return true;
+    case "📊 Stats":
+      await runStats(chatId);
+      return true;
+    case "👥 Users":
+      await runUsers(chatId, 30);
+      return true;
+    case "🆕 Recent":
+      await runUsers(chatId, 10);
+      return true;
+    case "💎 Pro Requests":
+      await runProRequests(chatId);
+      return true;
+    case "📣 Broadcast":
+      await setPending(fromId, "admin_broadcast");
+      await sendMessage(chatId, "📣 পরের মেসেজে broadcast text লিখুন (সব verified users পাবে)।");
+      return true;
+    case "🚫 Ban":
+      await setPending(fromId, "admin_ban");
+      await sendMessage(chatId, "🚫 যাকে ban করতে চান তার Telegram ID দিন।");
+      return true;
+    case "✅ Unban":
+      await setPending(fromId, "admin_unban");
+      await sendMessage(chatId, "✅ যাকে unban করতে চান তার Telegram ID দিন।");
+      return true;
+    case "💎 Grant Pro":
+      await setPending(fromId, "admin_grantpro");
+      await sendMessage(chatId, "💎 যাকে Pro দিতে চান তার Telegram ID দিন।");
+      return true;
+    case "🔔 Notify All":
+      await setPending(fromId, "admin_notify");
+      await sendMessage(chatId, "🔔 পরের মেসেজে notification লিখুন।");
+      return true;
+    case "ℹ️ Bot Info":
+      await runBotInfo(chatId);
+      return true;
+  }
+  return false;
+}
+
+// ===== Admin actions =====
+async function runStats(chatId: number) {
+  const db = await getDb();
+  const [{ count: total }, { count: verified }, { count: banned }, { count: msgs }] = await Promise.all([
+    db.from("telegram_users").select("*", { count: "exact", head: true }),
+    db.from("telegram_users").select("*", { count: "exact", head: true }).eq("is_verified", true),
+    db.from("telegram_users").select("*", { count: "exact", head: true }).eq("is_banned", true),
+    db.from("telegram_messages").select("*", { count: "exact", head: true }),
+  ]);
+  await sendMessage(
+    chatId,
+    `📊 *Bot Stats*\n\n👥 Total users: ${total ?? 0}\n✅ Phone shared: ${verified ?? 0}\n🚫 Banned: ${banned ?? 0}\n💬 Messages: ${msgs ?? 0}`,
+    { reply_markup: adminMenuKeyboard() },
+  );
+}
+
+async function runUsers(chatId: number, limit: number) {
+  const db = await getDb();
+  const { data } = await db
+    .from("telegram_users")
+    .select("telegram_id,first_name,last_name,username,phone,is_verified,is_banned,message_count,created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (!data?.length) {
+    await sendMessage(chatId, "কোনো user নেই।", { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  const list = (data as any[])
+    .map((u, i) => {
+      const name = [u.first_name, u.last_name].filter(Boolean).join(" ") || "—";
+      const uname = u.username ? `@${u.username}` : "";
+      const flags = `${u.is_verified ? "✅" : "•"}${u.is_banned ? "🚫" : ""}`;
+      return `${i + 1}. ${flags} ${name} ${uname}\n   🆔 \`${u.telegram_id}\` 📱 ${u.phone ?? "—"} 💬 ${u.message_count ?? 0}`;
+    })
+    .join("\n");
+  await sendMessage(chatId, `👥 *Users (latest ${limit})*\n\n${list}`, { reply_markup: adminMenuKeyboard() });
+}
+
+async function runProRequests(chatId: number) {
+  const db = await getDb();
+  const { data, error } = await db
+    .from("pro_requests" as any)
+    .select("*")
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) {
+    await sendMessage(chatId, `Pro requests পেতে পারলাম না।`, { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  if (!data?.length) {
+    await sendMessage(chatId, "✅ কোনো pending pro request নেই।", { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  const list = (data as any[])
+    .map((r, i) => `${i + 1}. ${r.name ?? r.email ?? r.user_id}\n   📝 ${(r.reason ?? "—").slice(0, 80)}`)
+    .join("\n\n");
+  await sendMessage(chatId, `💎 *Pending Pro Requests*\n\n${list}\n\nManage from website: ${WEBSITE_URL}/admin`, {
+    reply_markup: adminMenuKeyboard(),
+  });
+}
+
+async function runBotInfo(chatId: number) {
+  await sendMessage(
+    chatId,
+    `ℹ️ *Bot Info*\n\n🤖 MHN AI Bot\n👑 Admin ID: \`${TELEGRAM_ADMIN_CHAT_ID}\`\n🌐 Website: ${WEBSITE_URL}\n🔗 Full admin panel: ${WEBSITE_URL}/admin`,
+    { reply_markup: adminMenuKeyboard() },
+  );
+}
+
+async function runBroadcast(chatId: number, msg: string) {
+  const db = await getDb();
+  const { data } = await db
+    .from("telegram_users")
+    .select("telegram_id")
+    .eq("is_banned", false);
+  let sent = 0;
+  for (const u of (data as any[]) ?? []) {
+    try {
+      await sendMessagePlain(u.telegram_id as number, msg);
+      sent++;
+    } catch {}
+  }
+  await sendMessage(chatId, `📣 Broadcast sent to ${sent} users.`, { reply_markup: adminMenuKeyboard() });
+}
+
+// ===== Slash admin commands (still supported) =====
+async function handleAdminCommand(chatId: number, text: string): Promise<boolean> {
+  const db = await getDb();
+
+  if (text === "/stats") { await runStats(chatId); return true; }
+  if (text === "/users") { await runUsers(chatId, 30); return true; }
+
+  if (text.startsWith("/ban ")) {
+    const id = Number(text.slice(5).trim());
+    if (!id) { await sendMessage(chatId, "❗ Usage: `/ban 123456`"); return true; }
+    await db.from("telegram_users").update({ is_banned: true }).eq("telegram_id", id);
+    await sendMessage(chatId, `🚫 Banned \`${id}\``);
+    return true;
+  }
+  if (text.startsWith("/unban ")) {
+    const id = Number(text.slice(7).trim());
+    if (!id) { await sendMessage(chatId, "❗ Usage: `/unban 123456`"); return true; }
+    await db.from("telegram_users").update({ is_banned: false }).eq("telegram_id", id);
+    await sendMessage(chatId, `✅ Unbanned \`${id}\``);
+    return true;
+  }
+  if (text.startsWith("/broadcast ")) {
+    const msg = text.slice(11).trim();
+    if (!msg) { await sendMessage(chatId, "❗ Usage: `/broadcast your message`"); return true; }
+    await runBroadcast(chatId, msg);
+    return true;
+  }
+  if (text.startsWith("/grantpro ")) {
+    const id = Number(text.slice(10).trim());
+    if (!id) { await sendMessage(chatId, "❗ Usage: `/grantpro 123456`"); return true; }
+    try {
+      await sendMessagePlain(id, "💎 অভিনন্দন! আপনাকে Pro access দেওয়া হয়েছে 🎉");
+    } catch {}
+    await sendMessage(chatId, `💎 Notified \`${id}\``);
+    return true;
+  }
+  if (text === "/whoami") {
+    await sendMessage(chatId, `👑 You are admin. Chat ID: \`${TELEGRAM_ADMIN_CHAT_ID}\``);
+    return true;
+  }
+  if (text === "/admin") {
+    await sendMessage(chatId, "👑 *Admin Panel*", { reply_markup: adminMenuKeyboard() });
+    return true;
+  }
+  return false;
+}
+
+// ===== AI call =====
 async function callAI(prompt: string, history: { role: "user" | "assistant"; content: string }[], imageDataUrls?: string[]): Promise<string> {
   const apiKey = process.env.LOVABLE_API_KEY;
   if (!apiKey) return "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
@@ -427,7 +775,11 @@ async function callAI(prompt: string, history: { role: "user" | "assistant"; con
       }),
     });
     if (res.status === 429) return "একটু বেশি অনুরোধ হয়ে গেছে, কিছুক্ষণ পরে চেষ্টা করুন 🙏";
-    if (res.status === 402) return "Credit শেষ হয়ে গেছে 🙏";
+    if (res.status === 402) {
+      // notify admin once-ish about credit exhaustion
+      try { await notifyAdmin("⚠️ AI credit exhausted (402). Please top up Lovable AI balance."); } catch {}
+      return "⚠️ AI ক্রেডিট ফুরিয়ে গেছে। Admin কে জানানো হয়েছে — কিছুক্ষণের মধ্যে ঠিক হয়ে যাবে 🙏";
+    }
     if (!res.ok) return "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
     const j: any = await res.json();
     return j?.choices?.[0]?.message?.content ?? "উত্তর পাইনি 🙏";
@@ -435,82 +787,4 @@ async function callAI(prompt: string, history: { role: "user" | "assistant"; con
     console.error("callAI error", e);
     return "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
   }
-}
-
-async function handleAdminCommand(chatId: number, text: string): Promise<boolean> {
-  const db = await getDb();
-
-  if (text === "/stats") {
-    const [{ count: total }, { count: verified }, { count: banned }, { count: msgs }] = await Promise.all([
-      db.from("telegram_users").select("*", { count: "exact", head: true }),
-      db.from("telegram_users").select("*", { count: "exact", head: true }).eq("is_verified", true),
-      db.from("telegram_users").select("*", { count: "exact", head: true }).eq("is_banned", true),
-      db.from("telegram_messages").select("*", { count: "exact", head: true }),
-    ]);
-    await sendMessage(
-      chatId,
-      `📊 *Stats*\n\n👥 Total users: ${total ?? 0}\n✅ Verified: ${verified ?? 0}\n🚫 Banned: ${banned ?? 0}\n💬 Messages: ${msgs ?? 0}`,
-    );
-    return true;
-  }
-
-  if (text === "/users") {
-    const { data } = await db
-      .from("telegram_users")
-      .select("telegram_id,first_name,last_name,username,phone,is_verified,is_banned,created_at")
-      .order("created_at", { ascending: false })
-      .limit(30);
-    if (!data?.length) {
-      await sendMessage(chatId, "কোনো user নেই।");
-      return true;
-    }
-    const list = data
-      .map((u, i) => {
-        const name = [u.first_name, u.last_name].filter(Boolean).join(" ") || "—";
-        const uname = u.username ? `@${u.username}` : "";
-        const flags = `${u.is_verified ? "✅" : "❌"}${u.is_banned ? "🚫" : ""}`;
-        return `${i + 1}. ${flags} ${name} ${uname}\n   🆔 \`${u.telegram_id}\` 📱 \`${u.phone ?? "—"}\``;
-      })
-      .join("\n");
-    await sendMessage(chatId, `👥 *Recent users (latest 30)*\n\n${list}`);
-    return true;
-  }
-
-  if (text.startsWith("/ban ")) {
-    const id = Number(text.slice(5).trim());
-    if (!id) return (await sendMessage(chatId, "❗ Usage: `/ban 123456`"), true);
-    await db.from("telegram_users").update({ is_banned: true }).eq("telegram_id", id);
-    await sendMessage(chatId, `🚫 Banned \`${id}\``);
-    return true;
-  }
-  if (text.startsWith("/unban ")) {
-    const id = Number(text.slice(7).trim());
-    if (!id) return (await sendMessage(chatId, "❗ Usage: `/unban 123456`"), true);
-    await db.from("telegram_users").update({ is_banned: false }).eq("telegram_id", id);
-    await sendMessage(chatId, `✅ Unbanned \`${id}\``);
-    return true;
-  }
-  if (text.startsWith("/broadcast ")) {
-    const msg = text.slice(11).trim();
-    if (!msg) return (await sendMessage(chatId, "❗ Usage: `/broadcast your message`"), true);
-    const { data } = await db
-      .from("telegram_users")
-      .select("telegram_id")
-      .eq("is_verified", true)
-      .eq("is_banned", false);
-    let sent = 0;
-    for (const u of data ?? []) {
-      try {
-        await sendMessagePlain(u.telegram_id as number, msg);
-        sent++;
-      } catch {}
-    }
-    await sendMessage(chatId, `📣 Broadcast sent to ${sent} users.`);
-    return true;
-  }
-  if (text === "/whoami") {
-    await sendMessage(chatId, `👑 You are admin. Chat ID: \`${TELEGRAM_ADMIN_CHAT_ID}\``);
-    return true;
-  }
-  return false;
 }

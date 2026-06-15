@@ -50,8 +50,22 @@ export async function sendMessage(
   text: string,
   extra: Record<string, unknown> = {},
 ) {
-  for (const part of chunk(text)) {
-    await tgCall("sendMessage", { chat_id, text: part, parse_mode: "Markdown", ...extra });
+  const parts = chunk(text);
+  for (let i = 0; i < parts.length; i++) {
+    // Try markdown first; fall back to plain on failure
+    const res = await tgCall("sendMessage", {
+      chat_id,
+      text: parts[i],
+      parse_mode: "Markdown",
+      ...(i === parts.length - 1 ? extra : {}),
+    });
+    if (res?.ok === false) {
+      await tgCall("sendMessage", {
+        chat_id,
+        text: parts[i],
+        ...(i === parts.length - 1 ? extra : {}),
+      });
+    }
   }
 }
 
@@ -65,22 +79,24 @@ export async function sendChatAction(chat_id: number, action: "typing" | "upload
   await tgCall("sendChatAction", { chat_id, action });
 }
 
-export async function sendPhotoBuffer(chat_id: number, photo: Uint8Array, caption?: string) {
+export async function sendPhotoBuffer(chat_id: number, photo: Uint8Array, caption?: string, extra: Record<string, unknown> = {}) {
   const token = getBotToken();
   const fd = new FormData();
   fd.append("chat_id", String(chat_id));
   if (caption) fd.append("caption", caption);
   fd.append("photo", new Blob([photo as BlobPart], { type: "image/png" }), "image.png");
+  for (const [k, v] of Object.entries(extra)) fd.append(k, typeof v === "string" ? v : JSON.stringify(v));
   const res = await fetch(`${API(token)}/sendPhoto`, { method: "POST", body: fd });
   if (!res.ok) console.error("sendPhoto failed", res.status, await res.text().catch(() => ""));
 }
 
-export async function sendAudioBuffer(chat_id: number, audio: Uint8Array, caption?: string, filename = "audio.mp3") {
+export async function sendAudioBuffer(chat_id: number, audio: Uint8Array, caption?: string, filename = "audio.mp3", extra: Record<string, unknown> = {}) {
   const token = getBotToken();
   const fd = new FormData();
   fd.append("chat_id", String(chat_id));
   if (caption) fd.append("caption", caption);
   fd.append("audio", new Blob([audio as BlobPart], { type: "audio/mpeg" }), filename);
+  for (const [k, v] of Object.entries(extra)) fd.append(k, typeof v === "string" ? v : JSON.stringify(v));
   const res = await fetch(`${API(token)}/sendAudio`, { method: "POST", body: fd });
   if (!res.ok) console.error("sendAudio failed", res.status, await res.text().catch(() => ""));
 }
@@ -102,7 +118,8 @@ export async function downloadFileAsDataUrl(file_id: string, mime = "image/jpeg"
   return `data:${mime};base64,${buf.toString("base64")}`;
 }
 
-// Contact request keyboard
+// ============ Reply keyboards ============
+
 export const CONTACT_KEYBOARD = {
   keyboard: [[{ text: "📱 Share my contact", request_contact: true }]],
   resize_keyboard: true,
@@ -110,6 +127,32 @@ export const CONTACT_KEYBOARD = {
 };
 
 export const REMOVE_KEYBOARD = { remove_keyboard: true };
+
+export function mainMenuKeyboard(isAdminUser: boolean) {
+  const rows: Array<Array<{ text: string }>> = [
+    [{ text: "💬 New Chat" }, { text: "🎨 Image" }],
+    [{ text: "🔊 Voice" }, { text: "🎵 Music" }],
+    [{ text: "📸 Analyze Photo" }, { text: "📊 My Usage" }],
+    [{ text: "❓ Help" }, { text: "🌐 Website" }],
+  ];
+  if (isAdminUser) rows.push([{ text: "👑 Admin Panel" }]);
+  return { keyboard: rows, resize_keyboard: true, is_persistent: true };
+}
+
+export function adminMenuKeyboard() {
+  return {
+    keyboard: [
+      [{ text: "📊 Stats" }, { text: "👥 Users" }],
+      [{ text: "🆕 Recent" }, { text: "💎 Pro Requests" }],
+      [{ text: "📣 Broadcast" }, { text: "🚫 Ban" }],
+      [{ text: "✅ Unban" }, { text: "💎 Grant Pro" }],
+      [{ text: "🔔 Notify All" }, { text: "ℹ️ Bot Info" }],
+      [{ text: "⬅️ Back to Main" }],
+    ],
+    resize_keyboard: true,
+    is_persistent: true,
+  };
+}
 
 export async function notifyAdmin(text: string) {
   try {
