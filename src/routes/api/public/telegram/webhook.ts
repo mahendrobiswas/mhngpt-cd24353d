@@ -647,9 +647,32 @@ async function handleAdminMenu(fromId: number, chatId: number, text: string, exi
     }
     return true;
   }
-  if (pending === "admin_notify" && text) {
+  if (pending === "admin_addmode" && text) {
     await setPending(fromId, null);
-    await runBroadcast(chatId, `🔔 *Notification*\n\n${text}`);
+    await runAddMode(chatId, text);
+    return true;
+  }
+  if (pending?.startsWith("admin_delmode:") && text) {
+    const ids = pending.slice("admin_delmode:".length).split(",").filter(Boolean);
+    const n = Number(text.trim());
+    await setPending(fromId, null);
+    if (!n || n < 1 || n > ids.length) {
+      await sendMessage(chatId, "❗ Invalid number", { reply_markup: adminMenuKeyboard() });
+    } else {
+      const db = await getDb();
+      await db.from("modes").delete().eq("id", ids[n - 1]);
+      await sendMessage(chatId, "🗑️ Mode deleted.", { reply_markup: adminMenuKeyboard() });
+    }
+    return true;
+  }
+  if (pending === "admin_addknow" && text) {
+    await setPending(fromId, null);
+    await runAddKnowledge(chatId, text);
+    return true;
+  }
+  if (pending === "admin_setset" && text) {
+    await setPending(fromId, null);
+    await runSetSetting(chatId, text);
     return true;
   }
 
@@ -669,6 +692,27 @@ async function handleAdminMenu(fromId: number, chatId: number, text: string, exi
       return true;
     case "💎 Pro Requests":
       await runProRequests(chatId);
+      return true;
+    case "🧩 Modes":
+      await runListModesAdmin(fromId, chatId);
+      return true;
+    case "🧠 AI Train":
+      await runListKnowledge(chatId);
+      await setPending(fromId, "admin_addknow");
+      await sendMessage(
+        chatId,
+        "🧠 *Add Knowledge*\n\nFormat (pipe-separated):\n`title | keywords (comma) | content`\n\nউদাহরণ:\n`Office hours | hours,timing | We are open 9am-9pm daily.`\n\nবাতিল করতে ⬅️ Back to Main চাপুন।",
+        { reply_markup: adminMenuKeyboard() },
+      );
+      return true;
+    case "⚙️ App Settings":
+      await runListSettings(chatId);
+      await setPending(fromId, "admin_setset");
+      await sendMessage(
+        chatId,
+        "⚙️ *Update Setting*\n\nFormat: `key | value`\n\nউদাহরণ:\n`announcement | নতুন feature এসেছে!`",
+        { reply_markup: adminMenuKeyboard() },
+      );
       return true;
     case "📣 Broadcast":
       await setPending(fromId, "admin_broadcast");
@@ -695,6 +739,138 @@ async function handleAdminMenu(fromId: number, chatId: number, text: string, exi
       return true;
   }
   return false;
+}
+
+// ===== Admin: Modes =====
+async function runListModesAdmin(fromId: number, chatId: number) {
+  const db = await getDb();
+  const { data } = await db
+    .from("modes")
+    .select('id,name,emoji,is_pro,active,"order",description')
+    .order("order", { ascending: true });
+  const list = (data as any[]) ?? [];
+  const body = list.length
+    ? list.map((m, i) => `${i + 1}. ${m.active ? "🟢" : "⚪"} ${m.emoji ?? ""} *${m.name}*${m.is_pro ? " 💎" : ""}\n   _${m.description ?? "—"}_`).join("\n")
+    : "_কোনো mode নেই_";
+  await sendMessage(
+    chatId,
+    `🧩 *Modes*\n\n${body}\n\n*➕ Add new:* এখন পাঠান:\n\`name | emoji | pro(yes/no) | description | system_prompt\`\n\nউদাহরণ:\n\`Coder | 💻 | no | Coding helper | You are an expert programmer.\`\n\n*🗑️ Delete:* পরের মেসেজে \`del 2\` লিখুন।`,
+    { reply_markup: adminMenuKeyboard() },
+  );
+  // Allow add-by-default; "del N" handled here too
+  await setPending(fromId, "admin_addmode");
+  // Stash ids for del shortcut by reusing pending — switch to delmode if user types "del N"
+  // (handled inside admin_addmode below)
+  // Store the id list in a separate row column via a sentinel
+  if (list.length) {
+    await db
+      .from("telegram_users")
+      .update({ pending_action: "admin_addmode|" + list.map((m) => m.id).join(",") })
+      .eq("telegram_id", fromId);
+  }
+}
+
+async function runAddMode(chatId: number, raw: string) {
+  // Support "del N" shortcut
+  const m = raw.trim().match(/^del\s+(\d+)$/i);
+  const db = await getDb();
+  if (m) {
+    // We stashed id list in pending_action separator — but we already cleared pending.
+    // Fetch latest modes again to map index → id.
+    const { data } = await db.from("modes").select("id").order("order", { ascending: true });
+    const idx = Number(m[1]);
+    const id = (data as any[])?.[idx - 1]?.id;
+    if (!id) {
+      await sendMessage(chatId, "❗ Invalid index.", { reply_markup: adminMenuKeyboard() });
+      return;
+    }
+    await db.from("modes").delete().eq("id", id);
+    await sendMessage(chatId, `🗑️ Mode #${idx} deleted.`, { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  const parts = raw.split("|").map((p) => p.trim());
+  if (parts.length < 5) {
+    await sendMessage(
+      chatId,
+      "❗ Format ভুল।\n`name | emoji | pro(yes/no) | description | system_prompt`",
+      { reply_markup: adminMenuKeyboard() },
+    );
+    return;
+  }
+  const [name, emoji, proStr, description, ...rest] = parts;
+  const system_prompt = rest.join(" | ");
+  const is_pro = /^(yes|y|true|1|pro)$/i.test(proStr);
+  const { data: maxRow } = await db.from("modes").select('"order"').order("order", { ascending: false }).limit(1);
+  const nextOrder = ((maxRow as any[])?.[0]?.order ?? 0) + 1;
+  const { error } = await db.from("modes").insert({
+    name, emoji: emoji || "🤖", is_pro, description, system_prompt, active: true, order: nextOrder,
+  });
+  if (error) {
+    await sendMessage(chatId, `❌ Failed: ${error.message}`, { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  await sendMessage(chatId, `✅ Mode "${name}" added.`, { reply_markup: adminMenuKeyboard() });
+}
+
+// ===== Admin: Knowledge (AI Train) =====
+async function runListKnowledge(chatId: number) {
+  const db = await getDb();
+  const { data } = await db.from("knowledge").select("title,keywords,keyword,priority,content").order("created_at", { ascending: false }).limit(15);
+  const list = (data as any[]) ?? [];
+  if (!list.length) {
+    await sendMessage(chatId, "🧠 *AI Train*\n\n_কোনো knowledge entry নেই_", { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  const body = list.map((k, i) => {
+    const kw = (k.keywords?.length ? k.keywords : k.keyword ? [k.keyword] : []).join(", ");
+    return `${i + 1}. *${k.title ?? "—"}* [${k.priority ?? "medium"}]\n   🔑 ${kw}\n   📝 ${(k.content ?? "").slice(0, 100)}`;
+  }).join("\n\n");
+  await sendMessage(chatId, `🧠 *Knowledge (latest 15)*\n\n${body}`, { reply_markup: adminMenuKeyboard() });
+}
+
+async function runAddKnowledge(chatId: number, raw: string) {
+  const parts = raw.split("|").map((p) => p.trim());
+  if (parts.length < 3) {
+    await sendMessage(chatId, "❗ Format: `title | keywords (comma) | content`", { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  const [title, kwStr, ...rest] = parts;
+  const content = rest.join(" | ");
+  const keywords = kwStr.split(",").map((s) => s.trim()).filter(Boolean);
+  const db = await getDb();
+  const { error } = await db.from("knowledge").insert({ title, keywords, content, priority: "medium" });
+  if (error) {
+    await sendMessage(chatId, `❌ Failed: ${error.message}`, { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  await sendMessage(chatId, `✅ Knowledge "${title}" added. AI এখন এটা ব্যবহার করবে।`, { reply_markup: adminMenuKeyboard() });
+}
+
+// ===== Admin: App Settings =====
+async function runListSettings(chatId: number) {
+  const db = await getDb();
+  const { data } = await db.from("settings").select("key,value").order("key", { ascending: true });
+  const list = (data as any[]) ?? [];
+  const body = list.length
+    ? list.map((s) => `• \`${s.key}\` = ${(s.value ?? "").slice(0, 120)}`).join("\n")
+    : "_কোনো setting নেই_";
+  await sendMessage(chatId, `⚙️ *App Settings*\n\n${body}`, { reply_markup: adminMenuKeyboard() });
+}
+
+async function runSetSetting(chatId: number, raw: string) {
+  const [key, ...rest] = raw.split("|").map((p) => p.trim());
+  const value = rest.join(" | ");
+  if (!key) {
+    await sendMessage(chatId, "❗ Format: `key | value`", { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  const db = await getDb();
+  const { error } = await db.from("settings").upsert({ key, value }, { onConflict: "key" });
+  if (error) {
+    await sendMessage(chatId, `❌ Failed: ${error.message}`, { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+  await sendMessage(chatId, `✅ Setting \`${key}\` updated.`, { reply_markup: adminMenuKeyboard() });
 }
 
 // ===== Admin actions =====
