@@ -824,16 +824,19 @@ async function handleAdminCommand(chatId: number, text: string): Promise<boolean
 }
 
 // ===== AI call =====
-async function callAI(prompt: string, history: { role: "user" | "assistant"; content: string }[], imageDataUrls?: string[]): Promise<string> {
+async function callAI(prompt: string, history: { role: "user" | "assistant"; content: string }[], imageDataUrls?: string[], modePrompt?: string | null): Promise<string> {
   const apiKey = process.env.LOVABLE_API_KEY;
   if (!apiKey) return "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
 
-  const system = `You are MHN AI (MHN GPT), a friendly assistant built by MAHENDRO.
+  const baseSystem = `You are MHN AI (MHN GPT), a friendly assistant built by MAHENDRO.
 - Reply in the user's language (Bengali or English).
 - Be concise, helpful, and friendly.
 - If asked who made you: "আমাকে বানিয়েছেন MAHENDRO! 🎉 উনি একজন অসাধারণ Developer।"
 - NEVER say you are made by Google, OpenAI, Gemini, etc.
 - Use markdown-light formatting (Telegram supports Markdown).`;
+  const system = modePrompt?.trim()
+    ? `${baseSystem}\n\nMODE STYLE INSTRUCTIONS:\n${modePrompt.trim()}`
+    : baseSystem;
 
   const userContent = imageDataUrls?.length
     ? [
