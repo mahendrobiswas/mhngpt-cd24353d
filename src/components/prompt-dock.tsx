@@ -1,18 +1,22 @@
 import { motion } from "framer-motion";
-import { ArrowUp, AudioLines, Mic, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, AudioLines, Mic, Paperclip, Square, X, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LiveVoice } from "./live-voice";
+import { compressImage } from "@/lib/image-utils";
 
 interface PromptDockProps {
   value: string;
   onChange: (v: string) => void;
-  onSubmit: (imageDataUrl?: string) => void;
+  onSubmit: (imageDataUrls?: string[]) => void;
   onStop?: () => void;
   isStreaming?: boolean;
   disabled?: boolean;
   placeholder?: string;
   inline?: boolean;
 }
+
+const MAX_IMAGES = 4;
+const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB raw upload
 
 export function PromptDock({
   value,
