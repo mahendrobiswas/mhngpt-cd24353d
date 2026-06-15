@@ -186,11 +186,14 @@ Reply in the same language the user uses (Bengali or English).
 
     const promptWithIdentity = IDENTITY_RULES + `User: ${data.prompt}`;
 
-    // Build current user message — multimodal if image attached
-    const userContent = data.imageDataUrl
+    // Build current user message — multimodal if image(s) attached
+    const allImages = (data.imageDataUrls && data.imageDataUrls.length
+      ? data.imageDataUrls
+      : data.imageDataUrl ? [data.imageDataUrl] : []);
+    const userContent = allImages.length
       ? [
           { type: "text", text: promptWithIdentity },
-          { type: "image_url", image_url: { url: data.imageDataUrl } },
+          ...allImages.map((url) => ({ type: "image_url", image_url: { url } })),
         ]
       : promptWithIdentity;
 
@@ -201,9 +204,7 @@ Reply in the same language the user uses (Bengali or English).
     ];
 
     // Use vision-capable model when image is present
-    const model = data.imageDataUrl
-      ? "google/gemini-3-flash-preview"
-      : "google/gemini-3-flash-preview";
+    const model = "google/gemini-3-flash-preview";
 
     try {
       const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
