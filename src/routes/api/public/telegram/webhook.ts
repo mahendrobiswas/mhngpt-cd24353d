@@ -270,6 +270,13 @@ async function handleMessage({
     await notifyAdmin(`🆕 *New bot user*\n\n👤 ${name}\n🔗 ${uname}\n🆔 \`${fromId}\``);
   }
 
+  // First-time greet for new users (even if they didn't type /start)
+  if (isNewUser && text !== "/start" && !text.startsWith("/start ")) {
+    const greeting = `🤖 *MHN AI Bot এ স্বাগতম${message.from?.first_name ? ", " + message.from.first_name : ""}!* 👋\n\nআমি MHN AI — MAHENDRO এর তৈরি AI assistant।\nনিচের menu থেকে বেছে নিন অথবা সরাসরি প্রশ্ন লিখুন।\n\n💬 যেকোনো ভাষায় চ্যাট\n🧠 Model বেছে নিন (Free/Pro)\n🎨 ছবি, 🔊 ভয়েস, 🎵 মিউজিক\n📸 ছবি analyze\n\n🌐 ${WEBSITE_URL}`;
+    await sendMessage(chatId, greeting, { reply_markup: mainMenuKeyboard(isAdminUser) });
+  }
+
+
   // Contact (optional, just saves phone)
   if (message.contact) {
     const phone = message.contact.phone_number as string;
