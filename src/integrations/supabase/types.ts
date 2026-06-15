@@ -474,6 +474,7 @@ export type Database = {
           last_name: string | null
           last_seen_at: string
           message_count: number
+          pending_action: string | null
           phone: string | null
           telegram_id: number
           username: string | null
@@ -486,6 +487,7 @@ export type Database = {
           last_name?: string | null
           last_seen_at?: string
           message_count?: number
+          pending_action?: string | null
           phone?: string | null
           telegram_id: number
           username?: string | null
@@ -498,6 +500,7 @@ export type Database = {
           last_name?: string | null
           last_seen_at?: string
           message_count?: number
+          pending_action?: string | null
           phone?: string | null
           telegram_id?: number
           username?: string | null
