@@ -115,7 +115,7 @@ export function PromptDock({
     r.start();
   };
 
-  const canSend = (!!value.trim() || !!imageDataUrl) && !disabled;
+  const canSend = (!!value.trim() || images.length > 0) && !disabled && !uploading;
 
   const wrapperClass = inline
     ? "w-full px-4"
@@ -129,15 +129,24 @@ export function PromptDock({
       <div className={innerClass}>
         <div className="ring-glow relative rounded-3xl glass-strong p-2 shadow-[0_8px_30px_oklch(0_0_0/0.35)] transition">
 
-          {imageDataUrl && (
-            <div className="relative inline-block m-2">
-              <img src={imageDataUrl} alt="" className="h-20 w-20 rounded-xl object-cover border border-border/60" />
-              <button
-                onClick={() => setImageDataUrl(null)}
-                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+          {(images.length > 0 || uploading) && (
+            <div className="flex flex-wrap gap-2 m-2">
+              {images.map((url, i) => (
+                <div key={i} className="relative inline-block">
+                  <img src={url} alt="" className="h-20 w-20 rounded-xl object-cover border border-border/60" />
+                  <button
+                    onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}
+                    className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              {uploading && (
+                <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-border/60 bg-white/5">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              )}
             </div>
           )}
           <div className="flex items-end gap-2">
@@ -145,13 +154,14 @@ export function PromptDock({
               ref={fileRef}
               type="file"
               accept="image/*"
+              multiple
               className="hidden"
               onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleFile(f);
+                if (e.target.files?.length) handleFiles(e.target.files);
                 e.target.value = "";
               }}
             />
+
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
