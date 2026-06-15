@@ -11,6 +11,7 @@ const InputSchema = z.object({
   modeId: z.string().uuid().optional(),
   history: z.array(ChatMsgSchema).max(40).optional(),
   imageDataUrl: z.string().max(8_000_000).optional(), // base64 data URL
+  imageDataUrls: z.array(z.string().max(8_000_000)).max(6).optional(),
 });
 
 async function fetchModeSystemPrompt(modeId: string | undefined): Promise<string | null> {
