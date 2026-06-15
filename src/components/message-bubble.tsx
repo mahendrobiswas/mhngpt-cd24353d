@@ -1,7 +1,8 @@
 import { motion } from "framer-motion";
-import { Check, Copy, Volume2, VolumeX } from "lucide-react";
+import { Check, Copy, Download, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/chat-storage";
+import { downloadUrl } from "@/lib/image-utils";
 import { MarkdownMessage } from "./markdown-message";
 import { MhnLogo } from "./mhn-logo";
 
