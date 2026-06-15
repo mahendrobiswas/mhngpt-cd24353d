@@ -1,70 +1,52 @@
-# প্রফেশনাল Auth + Email Broadcast সিস্টেম
+# Telegram Bot Integration Plan
 
-## ১. Username সাপোর্ট (Database)
+আমি আপনার MHN GPT কে একটা Telegram bot হিসেবেও চালু করব। নিচে কী হবে এবং কীভাবে হবে তা ব্যাখ্যা করছি।
 
-`profiles` টেবিলে নতুন কলাম:
-- `username` (text, unique, lowercase, 3-20 chars, `[a-z0-9_]` only)
+## ইউজার ফ্লো
 
-ভ্যালিডেশন trigger যোগ করব যাতে duplicate বা invalid username না বসে। সাইনআপ ফর্মে real-time "available / taken" চেক হবে।
+1. **নতুন ইউজার `/start` চাপলে** → bot তাকে "Share your contact" বাটন দেখাবে (Telegram-এর built-in contact share)।
+2. ইউজার contact share করলে → তার **phone number, Telegram ID, নাম** ডাটাবেসে সেভ হবে এবং সে verified হয়ে যাবে।
+3. এরপর সে স্বাভাবিক চ্যাট করতে পারবে — টেক্সট, ছবি জেনারেট, ভয়েস, মিউজিক ইত্যাদি (যা website-এ আছে)।
+4. প্রতিটা নতুন verified user-এর তথ্য (নাম + ফোন + Telegram ID) **admin chat ID `8793212326`**-এ একটা নোটিফিকেশন আকারে পাঠানো হবে।
+5. Admin চাইলে `/users`, `/broadcast <message>`, `/ban <id>`, `/stats` ইত্যাদি কমান্ড দিয়ে কন্ট্রোল করতে পারবে।
 
-## ২. সাইনআপ ফ্লো (OTP-based)
+## ফিচার ম্যাপিং (website → bot)
 
-বর্তমান email/password signup-কে দুই-ধাপ OTP ফ্লোতে পরিবর্তন:
+| Website | Telegram bot |
+|---|---|
+| টেক্সট চ্যাট (Gemini) | সাধারণ মেসেজ পাঠালে রিপ্লাই |
+| ছবি জেনারেট | `/image <prompt>` বা "ছবি আঁকো ..." |
+| ভয়েস (TTS) | `/voice <text>` |
+| মিউজিক | `/music <prompt>` (paid plan error হলে friendly মেসেজ) |
+| ছবি পাঠালে edit/analyze | photo + caption |
 
-```text
-ধাপ ১ (ফর্ম):  Email + Name + Username + Password
-              ↓ "Create Account"
-ধাপ ২ (OTP):  Email-এ ৬-ডিজিট কোড পাঠানো হবে
-              ↓ কোড দিন
-        Account তৈরি + অটো-লগইন + Welcome email
-```
+## টেকনিক্যাল সেটআপ
 
-টেকনিক্যাল: Supabase Auth-এর built-in OTP (`signInWithOtp` + `verifyOtp`) ব্যবহার করব। প্রথম ধাপে username/name/password সাময়িকভাবে hold রেখে, OTP verify হওয়ার পর `updateUser` দিয়ে password সেট ও profile-এ name/username সেভ হবে। ১০ মিনিটের মধ্যে OTP expire হবে, resend বাটন থাকবে।
+1. **Database migration** — নতুন টেবিল:
+   - `telegram_users` (telegram_id PK, phone, first_name, last_name, username, is_verified, is_banned, created_at)
+   - `telegram_messages` (update_id PK, telegram_id, text, raw_update, created_at) — idempotency
+2. **Bot token storage** — `TELEGRAM_BOT_TOKEN` ও `TELEGRAM_ADMIN_CHAT_ID` সিক্রেট হিসেবে যোগ করা হবে (আপনি token শেয়ার করেছেন, আমি সরাসরি secret-এ সেট করে দেবো; admin id কোডে env দিয়ে রাখব)।
+3. **Webhook endpoint** — `src/routes/api/public/telegram/webhook.ts`:
+   - `X-Telegram-Bot-Api-Secret-Token` verify
+   - `/start`, contact handler, `/image`, `/voice`, `/music`, plain text → existing `ai.functions`, `generate-image`, `generate-speech`, `generate-music` reuse
+   - admin commands gate by `telegram_id === ADMIN_CHAT_ID`
+4. **Helper** — `src/lib/telegram.server.ts`: `sendMessage`, `sendPhoto`, `sendAudio`, `sendChatAction`, `notifyAdmin`, `downloadFile`.
+5. **Webhook registration** — deploy হওয়ার পর আমি sandbox থেকে `setWebhook` কল করব stable URL `https://project--a1218706-223f-44a4-8222-e3c59b919ea4-dev.lovable.app/api/public/telegram/webhook`-এ।
+6. **Admin panel (website)** — existing `/admin` route-এ একটা নতুন "Telegram Users" ট্যাব যোগ করা হবে — list, ban/unban, broadcast।
 
-**Google Sign-in** বাটনও পাশে থাকবে (managed Google OAuth — কোনো অতিরিক্ত setup লাগবে না)। Google দিয়ে এলে username auto-generate হবে (email prefix থেকে), পরে user প্রোফাইল থেকে পরিবর্তন করতে পারবে।
+## সিকিউরিটি
 
-## ৩. Welcome Email
+- Bot token শুধু server-side এ থাকবে (secret), কোথাও frontend-এ আসবে না।
+- Webhook signature verify (Telegram-এর secret_token derive করা bot token থেকে)।
+- শুধু verified (contact shared) user-রা AI ফিচার ইউজ করতে পারবে।
+- `pro_requests` / free-limit logic Telegram side-এ reuse করা হবে (per telegram_id)।
 
-OTP verify হওয়ার সাথে সাথে welcome email queue-এ যাবে — branded React Email template (notify.www.mhngpt.xyz domain থেকে)। Template-এ user-এর name, dashboard link, কয়েকটা শুরু করার tip থাকবে।
+## আপনার থেকে কী লাগবে
 
-## ৪. Admin Notification Broadcast
+- Bot token দিয়েছেন ✅
+- Admin chat ID দিয়েছেন ✅
+- শুধু **confirm করলেই** আমি secret-এ টোকেন সেট করে কাজ শুরু করব।
 
-`notifications` টেবিলে নতুন কলাম:
-- `send_email` (boolean, default false)
-- `email_sent_at` (timestamp, nullable)
-- `email_sent_count` (int, default 0)
+---
 
-**Admin Panel UI** (Notifications create form-এ):
-- নতুন checkbox: "📧 সব ইউজারের ইমেইলে পাঠান"
-- চেক করে Create দিলে — সব non-suppressed user-এর email-এ notification template পাঠাবে
-
-**Backend**: একটি authenticated server function `broadcastNotificationEmail` থাকবে যা admin role verify করে, সব profile থেকে email নেয়, suppression list বাদ দেয়, তারপর প্রতিটাকে আলাদা message হিসেবে `transactional_emails` queue-এ enqueue করে। বড় user-base-এর জন্য batch-wise enqueue হবে যাতে timeout না হয়।
-
-**Email template**: "notification-broadcast" — admin-এর notification title + body সুন্দরভাবে formatted, unsubscribe footer auto-append হবে।
-
-## ৫. Email Templates যা তৈরি হবে
-
-- `welcome.tsx` — signup-এর পর
-- `notification-broadcast.tsx` — admin broadcast
-
-দুটোই app-এর dark theme branding-এ (Body white রেখে inner accent dark)।
-
-## টেকনিক্যাল details
-
-- **OTP storage**: temp data (name/username/password) `sessionStorage`-এ — OTP page reload হলে বা trip-up হলে login form-এ ফিরে যাবে (আগের auth-flow safety রক্ষা)।
-- **Username uniqueness**: case-insensitive unique index + trigger validation।
-- **Broadcast safety**: rate-limited via existing queue (~120/min throughput, auto-retry, DLQ)। Admin UI-তে "Sent to N users" feedback।
-- **Files তৈরি/edit হবে**:
-  - migration: profile.username + notifications.send_email columns
-  - `src/lib/email-templates/welcome.tsx` (new)
-  - `src/lib/email-templates/notification-broadcast.tsx` (new)
-  - `src/lib/email-templates/registry.ts` (update)
-  - `src/lib/notifications.functions.ts` (broadcast server fn)
-  - `src/components/signup-form.tsx` ও OTP step component (new/refactor)
-  - `src/components/login-modal.tsx` (Google button + new signup flow integration)
-  - Admin notification create page (checkbox যোগ)
-
-## যা পরিবর্তন হবে না
-
-- বর্তমান login (email+password) ঠিক যেমন আছে তেমনই কাজ করবে — শুধু signup ফ্লো নতুন।
-- পুরনো user-দের username NULL থাকবে, প্রথমবার login করলে set করতে prompt আসবে।
+**Approve করলে আমি শুরু করব।** কোনো অংশ বদলাতে চাইলে বলুন (যেমন: contact share বাধ্যতামূলক না করে optional রাখা, বা admin commands বাড়ানো)।
