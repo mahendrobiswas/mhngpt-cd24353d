@@ -353,8 +353,28 @@ async function handleMessage({
       .eq("telegram_id", fromId);
   } catch {}
 
-  // ===== Pending action from menu (image/voice/music/photo) =====
+  // ===== Pending action from menu (image/voice/music/photo/mode) =====
   const pending = existing?.pending_action as string | null | undefined;
+
+  if (pending?.startsWith("pick_mode:") && text) {
+    const ids = pending.slice("pick_mode:".length).split(",").filter(Boolean);
+    const n = Number(text.trim());
+    await setPending(fromId, null);
+    if (!n || n < 1 || n > ids.length) {
+      await sendMessage(chatId, `❗ 1 থেকে ${ids.length} এর মধ্যে নাম্বার দিন।`, { reply_markup: mainMenuKeyboard(isAdminUser) });
+      return;
+    }
+    const chosenId = ids[n - 1];
+    const db = await getDb();
+    const { data: mode } = await db.from("modes").select("name,emoji,is_pro").eq("id", chosenId).maybeSingle();
+    await db.from("telegram_users").update({ selected_mode_id: chosenId }).eq("telegram_id", fromId);
+    await sendMessage(
+      chatId,
+      `✅ Model সিলেক্ট হলো: ${(mode as any)?.emoji ?? ""} *${(mode as any)?.name}*${(mode as any)?.is_pro ? " 💎" : ""}\n\nএখন প্রশ্ন করুন!`,
+      { reply_markup: mainMenuKeyboard(isAdminUser) },
+    );
+    return;
+  }
 
   if (pending === "image" && text) {
     await setPending(fromId, null);
