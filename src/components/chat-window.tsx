@@ -94,17 +94,21 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         /(song|music|gaan|gan).*(banao|banaw|banai|generate|create|make)/i.test(prompt);
       const isMusicReq = !isVoiceReq && (!!slashMusic || bnMusic);
 
-      // Detect image-generation intent
-      const slashImg = /^\/(image|img|imagine)\s+/i.exec(prompt);
-      const bnImg = /(ছবি|ইমেজ|ফটো)\s*(বানা|তৈরি|আঁক|দাও|বানিয়ে)/i.test(prompt) ||
-        /(generate|create|draw|make|paint)\s+(an?\s+)?(image|img|picture|photo|art)/i.test(prompt) ||
-        /(image|img|picture|photo|art)\s*(generate|create|draw|make|paint)/i.test(prompt) ||
-        /(chobi|photo|image|img).*(banao|banaw|banai|generate|create|draw|make)/i.test(prompt);
+      // Detect image-generation intent (more permissive — works without /image)
+      const slashImg = /^\/(image|img|imagine|draw|pic|chobi)\s+/i.exec(prompt);
+      const bnImg = /(ছবি|চবি|ইমেজ|ফটো|ফটু|পিকচার|পিক)/i.test(prompt) &&
+        /(বানা|বানাও|বানিয়ে|বানায়ে|তৈরি|আঁক|আঁকো|আঁকুন|আঁকা|দাও|দে|দেখাও|generate|create|make|draw|paint|design)/i.test(prompt);
+      const justBnImg = /^(একটা|একটি|একখানা|একটু)?\s*(সুন্দর|cute|cool)?\s*[\u0980-\u09FF\s,]+(ের|র)\s*(ছবি|চবি|ইমেজ|ফটো)\s*$/i.test(prompt);
+      const enImg = /(generate|create|draw|make|paint|design|render|sketch|show me)\s+(an?\s+|some\s+|a\s+)?(image|img|picture|photo|art|drawing|painting|illustration|wallpaper|logo)/i.test(prompt) ||
+        /(image|img|picture|photo|art|drawing|painting|illustration|wallpaper|logo)\s+(of|with|showing)\s+/i.test(prompt) ||
+        /^(draw|paint|sketch|imagine|render)\s+/i.test(prompt);
+      const romanImg = /(chobi|photo|image|img|picture).*(banao|banaw|banai|banaye|generate|create|draw|make)/i.test(prompt) ||
+        /(banao|banaw|banai|banaye)\s+(ekta|ekti)?\s*(chobi|photo|image|img|picture)/i.test(prompt);
       const editImg = /(edit|modify|change|replace|remove|add|similar|variation|same style|same image|ছবি.*(এডিট|edit|পরিবর্তন|বদল|রিমুভ|মুছে|যোগ|একই রকম|মত|মতো)|এডিট|পরিবর্তন|বদলে|একই রকম|মত ছবি|মতো ছবি|এরকম ছবি|similar)/i.test(prompt);
-      const attachedEdit = !!imageDataUrl &&
+      const attachedEdit = !!firstImg &&
         !/(বিশ্লেষণ|বর্ণনা|কী আছে|কি আছে|describe|analy[sz]e|explain|identify|what is|what's)/i.test(prompt) &&
         /(edit|এডিট|পরিবর্তন|বদল|সুন্দর|enhance|improve|background|ব্যাকগ্রাউন্ড|রিমুভ|remove|সরিয়ে|মুছে|যোগ|add|change|replace|similar|একই|মত|মতো|স্টাইল|style|color|কালার)/i.test(prompt);
-      const isImageReq = !isMusicReq && !isVoiceReq && (!!slashImg || bnImg || editImg || attachedEdit);
+      const isImageReq = !isMusicReq && !isVoiceReq && (!!slashImg || bnImg || justBnImg || enImg || romanImg || editImg || attachedEdit);
 
       if (isVoiceReq) {
         let voiceText = slashVoice ? prompt.slice(slashVoice[0].length).trim() : prompt;
@@ -154,7 +158,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
               : "মিউজিক বানাতে সমস্যা হয়েছে 😔 একটু পরে আবার চেষ্টা করুন।",
           });
         }
-      } else if (isImageReq && !imageDataUrl) {
+      } else if (isImageReq && !firstImg) {
         const imgPrompt = slashImg ? prompt.slice(slashImg[0].length).trim() : prompt;
         const assistantId = newId();
         pendingAssistantId = assistantId;
@@ -172,7 +176,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
             imageFinal: isFinal,
           });
         });
-      } else if (imageDataUrl && isImageReq) {
+      } else if (firstImg && isImageReq) {
         const assistantId = newId();
         pendingAssistantId = assistantId;
         appendMessage(activeId, {
@@ -182,7 +186,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
           imageFinal: false,
           createdAt: Date.now(),
         });
-        const editedUrl = await editImage(prompt, imageDataUrl);
+        const editedUrl = await editImage(prompt, firstImg);
         updateMessage(activeId, assistantId, {
           content: "এই নিন এডিট করা ছবি 🎨",
           imageUrl: editedUrl,
@@ -192,7 +196,7 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
         const history = messages.slice(-12).map((m) => ({ role: m.role, content: m.content }));
         const currentMode = getActiveMode();
         const res = await callAi({
-          data: { prompt, modeId: currentMode?.id, history, imageDataUrl },
+          data: { prompt, modeId: currentMode?.id, history, imageDataUrl: firstImg, imageDataUrls: imgs.length > 1 ? imgs : undefined },
         });
         const answer = res.error || !res.response
           ? (res.error ?? "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏")
