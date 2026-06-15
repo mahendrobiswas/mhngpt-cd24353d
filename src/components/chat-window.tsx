@@ -48,8 +48,10 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.length, isLoading]);
 
-  const send = async (text?: string, imageDataUrl?: string) => {
-    const prompt = (text ?? input).trim() || (imageDataUrl ? "এই ছবিটা বিশ্লেষণ করো" : "");
+  const send = async (text?: string, imageDataUrls?: string[]) => {
+    const imgs = imageDataUrls ?? [];
+    const firstImg = imgs[0];
+    const prompt = (text ?? input).trim() || (imgs.length ? (imgs.length > 1 ? "এই ছবিগুলো বিশ্লেষণ করো" : "এই ছবিটা বিশ্লেষণ করো") : "");
     if (!prompt || isLoading) return;
 
     if (!profile && freeCount >= FREE_LIMIT) {
@@ -65,7 +67,9 @@ export function ChatWindow({ threadId, onCreateThread }: ChatWindowProps) {
 
     const userMsg: ChatMessage = {
       id: newId(), role: "user", content: prompt,
-      imageUrl: imageDataUrl, createdAt: Date.now(),
+      imageUrl: firstImg,
+      imageUrls: imgs.length > 1 ? imgs : undefined,
+      createdAt: Date.now(),
     };
     appendMessage(activeId, userMsg);
     setInput("");
