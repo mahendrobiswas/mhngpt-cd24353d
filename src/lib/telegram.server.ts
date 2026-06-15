@@ -130,9 +130,10 @@ export const REMOVE_KEYBOARD = { remove_keyboard: true };
 
 export function mainMenuKeyboard(isAdminUser: boolean) {
   const rows: Array<Array<{ text: string }>> = [
-    [{ text: "💬 New Chat" }, { text: "🎨 Image" }],
-    [{ text: "🔊 Voice" }, { text: "🎵 Music" }],
-    [{ text: "📸 Analyze Photo" }, { text: "📊 My Usage" }],
+    [{ text: "💬 New Chat" }, { text: "🧠 Model" }],
+    [{ text: "🎨 Image" }, { text: "🔊 Voice" }],
+    [{ text: "🎵 Music" }, { text: "📸 Analyze Photo" }],
+    [{ text: "📊 My Usage" }, { text: "💎 Pro" }],
     [{ text: "❓ Help" }, { text: "🌐 Website" }],
   ];
   if (isAdminUser) rows.push([{ text: "👑 Admin Panel" }]);
@@ -144,10 +145,11 @@ export function adminMenuKeyboard() {
     keyboard: [
       [{ text: "📊 Stats" }, { text: "👥 Users" }],
       [{ text: "🆕 Recent" }, { text: "💎 Pro Requests" }],
-      [{ text: "📣 Broadcast" }, { text: "🚫 Ban" }],
-      [{ text: "✅ Unban" }, { text: "💎 Grant Pro" }],
-      [{ text: "🔔 Notify All" }, { text: "ℹ️ Bot Info" }],
-      [{ text: "⬅️ Back to Main" }],
+      [{ text: "🧩 Modes" }, { text: "🧠 AI Train" }],
+      [{ text: "⚙️ App Settings" }, { text: "📣 Broadcast" }],
+      [{ text: "🚫 Ban" }, { text: "✅ Unban" }],
+      [{ text: "💎 Grant Pro" }, { text: "🔔 Notify All" }],
+      [{ text: "ℹ️ Bot Info" }, { text: "⬅️ Back to Main" }],
     ],
     resize_keyboard: true,
     is_persistent: true,
