@@ -70,7 +70,7 @@ export async function sendPhotoBuffer(chat_id: number, photo: Uint8Array, captio
   const fd = new FormData();
   fd.append("chat_id", String(chat_id));
   if (caption) fd.append("caption", caption);
-  fd.append("photo", new Blob([photo], { type: "image/png" }), "image.png");
+  fd.append("photo", new Blob([photo as BlobPart], { type: "image/png" }), "image.png");
   const res = await fetch(`${API(token)}/sendPhoto`, { method: "POST", body: fd });
   if (!res.ok) console.error("sendPhoto failed", res.status, await res.text().catch(() => ""));
 }
@@ -80,7 +80,7 @@ export async function sendAudioBuffer(chat_id: number, audio: Uint8Array, captio
   const fd = new FormData();
   fd.append("chat_id", String(chat_id));
   if (caption) fd.append("caption", caption);
-  fd.append("audio", new Blob([audio], { type: "audio/mpeg" }), filename);
+  fd.append("audio", new Blob([audio as BlobPart], { type: "audio/mpeg" }), filename);
   const res = await fetch(`${API(token)}/sendAudio`, { method: "POST", body: fd });
   if (!res.ok) console.error("sendAudio failed", res.status, await res.text().catch(() => ""));
 }

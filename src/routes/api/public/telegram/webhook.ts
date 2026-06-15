@@ -310,10 +310,11 @@ async function handleMessage({
     return;
   }
 
-  // Increment message_count
-  await getDb().then((db) =>
-    db.rpc("increment_message_count").catch(() => {}) // best-effort; uses our existing fn? no - that's auth-only
-  );
+  // Increment message_count (best-effort)
+  try {
+    const db = await getDb();
+    await db.rpc("increment_message_count" as any);
+  } catch {}
 
   // Photo input → AI vision
   if (message.photo && Array.isArray(message.photo) && message.photo.length) {
