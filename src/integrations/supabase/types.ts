@@ -476,6 +476,7 @@ export type Database = {
           message_count: number
           pending_action: string | null
           phone: string | null
+          selected_mode_id: string | null
           telegram_id: number
           username: string | null
         }
@@ -489,6 +490,7 @@ export type Database = {
           message_count?: number
           pending_action?: string | null
           phone?: string | null
+          selected_mode_id?: string | null
           telegram_id: number
           username?: string | null
         }
@@ -502,10 +504,19 @@ export type Database = {
           message_count?: number
           pending_action?: string | null
           phone?: string | null
+          selected_mode_id?: string | null
           telegram_id?: number
           username?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "telegram_users_selected_mode_id_fkey"
+            columns: ["selected_mode_id"]
+            isOneToOne: false
+            referencedRelation: "modes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
