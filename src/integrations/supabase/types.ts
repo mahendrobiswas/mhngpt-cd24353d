@@ -414,6 +414,96 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_chat_history: {
+        Row: {
+          content: string
+          created_at: string
+          id: number
+          role: string
+          telegram_id: number
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: number
+          role: string
+          telegram_id: number
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: number
+          role?: string
+          telegram_id?: number
+        }
+        Relationships: []
+      }
+      telegram_messages: {
+        Row: {
+          chat_id: number | null
+          created_at: string
+          raw_update: Json
+          telegram_id: number | null
+          text: string | null
+          update_id: number
+        }
+        Insert: {
+          chat_id?: number | null
+          created_at?: string
+          raw_update: Json
+          telegram_id?: number | null
+          text?: string | null
+          update_id: number
+        }
+        Update: {
+          chat_id?: number | null
+          created_at?: string
+          raw_update?: Json
+          telegram_id?: number | null
+          text?: string | null
+          update_id?: number
+        }
+        Relationships: []
+      }
+      telegram_users: {
+        Row: {
+          created_at: string
+          first_name: string | null
+          is_banned: boolean
+          is_verified: boolean
+          last_name: string | null
+          last_seen_at: string
+          message_count: number
+          phone: string | null
+          telegram_id: number
+          username: string | null
+        }
+        Insert: {
+          created_at?: string
+          first_name?: string | null
+          is_banned?: boolean
+          is_verified?: boolean
+          last_name?: string | null
+          last_seen_at?: string
+          message_count?: number
+          phone?: string | null
+          telegram_id: number
+          username?: string | null
+        }
+        Update: {
+          created_at?: string
+          first_name?: string | null
+          is_banned?: boolean
+          is_verified?: boolean
+          last_name?: string | null
+          last_seen_at?: string
+          message_count?: number
+          phone?: string | null
+          telegram_id?: number
+          username?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
