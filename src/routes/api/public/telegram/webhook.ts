@@ -453,7 +453,8 @@ async function handleMessage({
   // Default: AI chat
   await sendChatAction(chatId, "typing");
   const history = await getHistory(fromId, 10);
-  const reply = await callAI(text, history);
+  const modePrompt = await getSelectedModePrompt(fromId);
+  const reply = await callAI(text, history, undefined, modePrompt);
   await appendHistory(fromId, "user", text);
   await appendHistory(fromId, "assistant", reply);
   await sendMessage(chatId, reply, { reply_markup: mainMenuKeyboard(isAdminUser) });
