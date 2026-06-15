@@ -487,11 +487,23 @@ async function handleMainMenu(fromId: number, chatId: number, text: string, isAd
     case "📸 Analyze Photo":
       await sendMessage(chatId, "📸 যে ছবি analyze করাতে চান সেটি পাঠান (caption এ প্রশ্ন লিখতে পারেন)।");
       return true;
-    case "📊 My Usage": {
-      const u = await getUser(fromId);
+    case "🧠 Model": {
+      await showModelPicker(fromId, chatId, isAdminUser);
+      return true;
+    }
+    case "💎 Pro":
       await sendMessage(
         chatId,
-        `📊 *আপনার ব্যবহার*\n\n💬 Messages: ${u?.message_count ?? 0}\n📱 Phone: ${u?.phone ?? "—"}\n🆔 ID: \`${fromId}\``,
+        `💎 *MHN AI Pro*\n\nPro mode গুলোতে advanced AI capabilities আছে।\nPro পেতে চাইলে website এ request করুন:\n${WEBSITE_URL}\n\nঅথবা admin কে message করুন।`,
+        { reply_markup: mainMenuKeyboard(isAdminUser) },
+      );
+      return true;
+    case "📊 My Usage": {
+      const u = await getUser(fromId);
+      const modeName = await getSelectedModeName(fromId);
+      await sendMessage(
+        chatId,
+        `📊 *আপনার ব্যবহার*\n\n🧠 Model: ${modeName}\n💬 Messages: ${u?.message_count ?? 0}\n📱 Phone: ${u?.phone ?? "—"}\n🆔 ID: \`${fromId}\``,
         { reply_markup: mainMenuKeyboard(isAdminUser) },
       );
       return true;
@@ -507,6 +519,56 @@ async function handleMainMenu(fromId: number, chatId: number, text: string, isAd
       return false;
   }
   return false;
+}
+
+// ===== Mode picker =====
+async function showModelPicker(fromId: number, chatId: number, isAdminUser: boolean) {
+  const db = await getDb();
+  const { data } = await db
+    .from("modes")
+    .select('id,name,emoji,is_pro,description')
+    .eq("active", true)
+    .order("order", { ascending: true });
+  const list = (data as any[]) ?? [];
+  if (!list.length) {
+    await sendMessage(chatId, "এখন কোনো model উপলব্ধ নেই।", { reply_markup: mainMenuKeyboard(isAdminUser) });
+    return;
+  }
+  const u = await getUser(fromId);
+  const currentId = u?.selected_mode_id;
+  const lines = list.map((m, i) => {
+    const mark = m.id === currentId ? "✅ " : "";
+    const badge = m.is_pro ? " 💎" : "";
+    return `${i + 1}. ${mark}${m.emoji ?? "🤖"} *${m.name}*${badge}${m.description ? `\n   _${m.description}_` : ""}`;
+  });
+  await setPending(fromId, "pick_mode:" + list.map((m) => m.id).join(","));
+  await sendMessage(
+    chatId,
+    `🧠 *Model বেছে নিন*\n\n${lines.join("\n")}\n\nপরের মেসেজে নাম্বার দিন (1-${list.length})।\n💎 = Pro model`,
+    { reply_markup: mainMenuKeyboard(isAdminUser) },
+  );
+}
+
+async function getSelectedModeName(telegramId: number): Promise<string> {
+  const db = await getDb();
+  const u = await getUser(telegramId);
+  if (!u?.selected_mode_id) return "Default";
+  const { data } = await db.from("modes").select("name,emoji").eq("id", u.selected_mode_id).maybeSingle();
+  if (!data) return "Default";
+  return `${(data as any).emoji ?? ""} ${(data as any).name}`.trim();
+}
+
+async function getSelectedModePrompt(telegramId: number): Promise<string | null> {
+  const db = await getDb();
+  const u = await getUser(telegramId);
+  if (!u?.selected_mode_id) return null;
+  const { data } = await db
+    .from("modes")
+    .select("system_prompt,active")
+    .eq("id", u.selected_mode_id)
+    .maybeSingle();
+  if (!data?.active) return null;
+  return (data as any).system_prompt ?? null;
 }
 
 // ===== Admin menu (reply-keyboard driven) =====
