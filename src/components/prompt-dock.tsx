@@ -31,7 +31,8 @@ export function PromptDock({
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const recogRef = useRef<any>(null);
-  const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
+  const [images, setImages] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [listening, setListening] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
@@ -52,22 +53,36 @@ export function PromptDock({
   useEffect(() => { ref.current?.focus(); }, []);
 
   const submit = () => {
-    if (disabled || (!value.trim() && !imageDataUrl)) return;
-    const img = imageDataUrl ?? undefined;
-    setImageDataUrl(null);
-    onSubmit(img);
+    if (disabled || (!value.trim() && images.length === 0)) return;
+    const imgs = images.length ? images : undefined;
+    setImages([]);
+    onSubmit(imgs);
     requestAnimationFrame(() => ref.current?.focus());
   };
 
-  const handleFile = (file: File) => {
-    if (!file.type.startsWith("image/")) return;
-    if (file.size > 5 * 1024 * 1024) {
-      alert("Image must be under 5MB");
+  const handleFiles = async (files: FileList | File[]) => {
+    const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    if (!list.length) return;
+    const slots = MAX_IMAGES - images.length;
+    if (slots <= 0) {
+      alert(`সর্বোচ্চ ${MAX_IMAGES}টি ছবি পাঠানো যাবে`);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => setImageDataUrl(reader.result as string);
-    reader.readAsDataURL(file);
+    const picked = list.slice(0, slots);
+    const tooBig = picked.find((f) => f.size > MAX_FILE_BYTES);
+    if (tooBig) {
+      alert("প্রতিটি ছবি সর্বোচ্চ 20MB হতে পারবে");
+      return;
+    }
+    setUploading(true);
+    try {
+      const compressed = await Promise.all(picked.map((f) => compressImage(f)));
+      setImages((prev) => [...prev, ...compressed].slice(0, MAX_IMAGES));
+    } catch {
+      alert("ছবি প্রসেস করতে সমস্যা হয়েছে");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const toggleMic = () => {
