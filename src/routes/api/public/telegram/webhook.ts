@@ -310,10 +310,13 @@ async function handleMessage({
     return;
   }
 
-  // Increment message_count (best-effort)
+  // Increment telegram user message count (best-effort)
   try {
     const db = await getDb();
-    await db.rpc("increment_message_count" as any);
+    await db
+      .from("telegram_users")
+      .update({ message_count: (existing?.message_count ?? 0) + 1 })
+      .eq("telegram_id", fromId);
   } catch {}
 
   // Photo input → AI vision
