@@ -838,7 +838,7 @@ async function runAddKnowledge(chatId: number, raw: string) {
   const content = rest.join(" | ");
   const keywords = kwStr.split(",").map((s) => s.trim()).filter(Boolean);
   const db = await getDb();
-  const { error } = await db.from("knowledge").insert({ title, keywords, content, priority: "medium" });
+  const { error } = await db.from("knowledge").insert({ title, keyword: keywords[0] ?? title, keywords, content, priority: "medium" });
   if (error) {
     await sendMessage(chatId, `❌ Failed: ${error.message}`, { reply_markup: adminMenuKeyboard() });
     return;
