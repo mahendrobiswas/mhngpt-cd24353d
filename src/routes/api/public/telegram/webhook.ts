@@ -19,6 +19,24 @@ import {
 
 const WEBSITE_URL = "https://mhngpt.xyz";
 
+function welcomeText(firstName?: string | null): string {
+  const hi = firstName ? `, ${firstName}` : "";
+  return `🤖 *MHN AI Bot এ স্বাগতম${hi}!* 👋
+
+আমি *MHN AI* — MAHENDRO এর তৈরি একটি বাংলা+ইংরেজি AI assistant।
+
+✨ *যা যা করতে পারি:*
+💬 যেকোনো ভাষায় চ্যাট ও প্রশ্নের উত্তর
+✍️ HSC English Writing (Dialogue / Paragraph / Story / Essay / Letter / Email / Report)
+🎨 ছবি তৈরি (Image generation)
+📸 ছবি পাঠালে analyze করে দিই
+🔊 Text-to-Voice  🎵 Music
+🧠 একাধিক AI Model থেকে বেছে নিন
+💎 Pro features
+
+🌐 Website: ${WEBSITE_URL}`;
+}
+
 // ===== HSC English Writing types =====
 type WritingType = { key: string; label: string; examples: string[]; guidance: string };
 const WRITING_TYPES: WritingType[] = [
