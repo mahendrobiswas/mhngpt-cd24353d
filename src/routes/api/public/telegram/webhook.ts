@@ -359,10 +359,13 @@ async function handleMessage({
     await notifyAdmin(`🆕 *New bot user*\n\n👤 ${name}\n🔗 ${uname}\n🆔 \`${fromId}\``);
   }
 
-  // First-time greet → ask for contact (verification required)
+  // First-time greet → welcome + summary + ask for contact (verification)
   if (isNewUser && !message.contact) {
-    const greeting = `🤖 *MHN AI Bot এ স্বাগতম${message.from?.first_name ? ", " + message.from.first_name : ""}!* 👋\n\nআমি MHN AI — MAHENDRO এর তৈরি AI assistant।\n\n🔐 *Verification দরকার*\nবট ব্যবহার শুরু করতে নিচের button চাপ দিয়ে আপনার Contact share করুন। এটাই আপনার verification।`;
-    await sendMessage(chatId, greeting, { reply_markup: CONTACT_KEYBOARD });
+    await sendMessage(
+      chatId,
+      `${welcomeText(message.from?.first_name)}\n\n🔐 *শুরু করার আগে Verification*\nবট ব্যবহার শুরু করতে নিচের button চাপ দিয়ে আপনার Contact share করুন।`,
+      { reply_markup: CONTACT_KEYBOARD },
+    );
     return;
   }
 
@@ -385,11 +388,28 @@ async function handleMessage({
     return;
   }
 
+  // /start works for everyone — re-show welcome + summary
+  if (text === "/start" || text.startsWith("/start ")) {
+    await setPending(fromId, null);
+    if (!isAdminUser && !existing?.is_verified) {
+      await sendMessage(
+        chatId,
+        `${welcomeText(message.from?.first_name)}\n\n🔐 *Verification দরকার*\nনিচের button চাপ দিয়ে Contact share করুন 👇`,
+        { reply_markup: CONTACT_KEYBOARD },
+      );
+      return;
+    }
+    await sendMessage(chatId, welcomeText(message.from?.first_name), {
+      reply_markup: mainMenuKeyboard(isAdminUser),
+    });
+    return;
+  }
+
   // ===== Verification gate: block until phone shared (admin exempt) =====
   if (!isAdminUser && !existing?.is_verified) {
     await sendMessage(
       chatId,
-      "🔐 ব্যবহার শুরু করতে প্রথমে আপনার *Contact share* করতে হবে (verification)।\n\nনিচের button এ চাপ দিন 👇",
+      `${welcomeText(message.from?.first_name)}\n\n🔐 ব্যবহার শুরু করতে প্রথমে *Contact share* করতে হবে। নিচের button এ চাপ দিন 👇`,
       { reply_markup: CONTACT_KEYBOARD },
     );
     return;
@@ -401,24 +421,6 @@ async function handleMessage({
 
   const menu = await handleMainMenu(fromId, chatId, text, isAdminUser);
   if (menu) return;
-
-  // ===== Slash commands =====
-  if (text === "/start" || text.startsWith("/start ")) {
-    await setPending(fromId, null);
-    const greeting = `🤖 *MHN AI Bot এ স্বাগতম${message.from?.first_name ? ", " + message.from.first_name : ""}!* 👋
-
-আমি MHN AI — MAHENDRO এর তৈরি AI assistant।
-নিচের menu থেকে বেছে নিন অথবা সরাসরি প্রশ্ন লিখুন।
-
-💬 যেকোনো ভাষায় চ্যাট
-✍️ HSC English Writing (Dialogue/Paragraph/Story)
-🎨 ছবি বানান  🔊 ভয়েস  🎵 মিউজিক
-📸 ছবি analyze করান
-
-🌐 ওয়েবসাইট: ${WEBSITE_URL}`;
-    await sendMessage(chatId, greeting, { reply_markup: mainMenuKeyboard(isAdminUser) });
-    return;
-  }
 
   if (text === "/help" || text === "❓ Help") {
     await sendMessage(
