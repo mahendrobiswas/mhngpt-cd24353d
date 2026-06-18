@@ -19,6 +19,77 @@ import {
 
 const WEBSITE_URL = "https://mhngpt.xyz";
 
+// ===== HSC English Writing types =====
+type WritingType = { key: string; label: string; examples: string[]; guidance: string };
+const WRITING_TYPES: WritingType[] = [
+  {
+    key: "dialogue",
+    label: "📞 Dialogue",
+    examples: [
+      "A dialogue between two friends about the importance of reading newspaper",
+      "Importance of learning English",
+      "How to keep good health",
+      "The benefits of early rising",
+    ],
+    guidance:
+      "Write a natural two-person dialogue (You & Friend / Rahim & Karim). Use short, simple sentences. Include greeting at start and farewell at end. Format: 'Name: line' on each line.",
+  },
+  {
+    key: "paragraph",
+    label: "📝 Paragraph",
+    examples: [
+      "A Tea Stall", "Tree Plantation", "Load Shedding", "A Winter Morning", "Your Mother", "Importance of Reading Newspaper",
+    ],
+    guidance:
+      "Write ONE single paragraph (no sub-headings, no bullet points). Cover what it is, where/when, why important, advantages, conclusion. Use very simple, common HSC words.",
+  },
+  {
+    key: "story",
+    label: "📖 Story / Completing Story",
+    examples: [
+      "The Thirsty Crow", "Slow and Steady Wins the Race", "Honesty is the Best Policy", "Where there is a will, there is a way",
+    ],
+    guidance:
+      "Write a short complete story with a clear beginning, middle, end and a moral at the end ('Moral: ...'). Simple past tense, easy words.",
+  },
+  {
+    key: "essay",
+    label: "🧾 Essay / Composition",
+    examples: [
+      "Student Life", "Duties of a Student", "Uses and Abuses of Mobile Phone", "Digital Bangladesh", "Climate Change",
+    ],
+    guidance:
+      "Write an essay with: Introduction, 2–3 short body paragraphs (with mini sub-points), and Conclusion. Simple sentences. Use clear connectors (Firstly, Moreover, In conclusion).",
+  },
+  {
+    key: "application",
+    label: "📨 Application / Letter",
+    examples: [
+      "Application to the Headmaster for a transfer certificate",
+      "Application for sick leave",
+      "Letter to your friend about your aim in life",
+      "Application for full free studentship",
+    ],
+    guidance:
+      "Follow exact HSC format. For application: Date, To (Headmaster + school + address), Subject, Sir, body (3 short paragraphs), 'Yours obediently', Name + Class + Roll. For personal letter: address+date, salutation, body, closing.",
+  },
+  {
+    key: "email",
+    label: "📧 Email",
+    examples: ["Email to your friend describing your hobby", "Email to father about your studies", "Email asking for a book"],
+    guidance:
+      "Format: From:, To:, Subject:, then body with greeting, 2–3 short paragraphs, sign-off. Simple words.",
+  },
+  {
+    key: "report",
+    label: "🗞️ Report Writing",
+    examples: ["A road accident", "A book fair", "Drug addiction in our country", "Traffic jam in Dhaka city"],
+    guidance:
+      "Newspaper-style. Start with a bold-style headline, then a dateline (Place, Date), then 2–3 short paragraphs answering What/Where/When/Who/Why/How. End with a reporter line.",
+  },
+];
+
+
 function safeEqual(a: string, b: string): boolean {
   const A = Buffer.from(a);
   const B = Buffer.from(b);
