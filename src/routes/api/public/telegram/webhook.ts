@@ -270,23 +270,39 @@ async function handleMessage({
     await notifyAdmin(`🆕 *New bot user*\n\n👤 ${name}\n🔗 ${uname}\n🆔 \`${fromId}\``);
   }
 
-  // First-time greet for new users (even if they didn't type /start)
-  if (isNewUser && text !== "/start" && !text.startsWith("/start ")) {
-    const greeting = `🤖 *MHN AI Bot এ স্বাগতম${message.from?.first_name ? ", " + message.from.first_name : ""}!* 👋\n\nআমি MHN AI — MAHENDRO এর তৈরি AI assistant।\nনিচের menu থেকে বেছে নিন অথবা সরাসরি প্রশ্ন লিখুন।\n\n💬 যেকোনো ভাষায় চ্যাট\n🧠 Model বেছে নিন (Free/Pro)\n🎨 ছবি, 🔊 ভয়েস, 🎵 মিউজিক\n📸 ছবি analyze\n\n🌐 ${WEBSITE_URL}`;
-    await sendMessage(chatId, greeting, { reply_markup: mainMenuKeyboard(isAdminUser) });
+  // First-time greet → ask for contact (verification required)
+  if (isNewUser && !message.contact) {
+    const greeting = `🤖 *MHN AI Bot এ স্বাগতম${message.from?.first_name ? ", " + message.from.first_name : ""}!* 👋\n\nআমি MHN AI — MAHENDRO এর তৈরি AI assistant।\n\n🔐 *Verification দরকার*\nবট ব্যবহার শুরু করতে নিচের button চাপ দিয়ে আপনার Contact share করুন। এটাই আপনার verification।`;
+    await sendMessage(chatId, greeting, { reply_markup: CONTACT_KEYBOARD });
+    return;
   }
 
-
-  // Contact (optional, just saves phone)
+  // Contact share (verification)
   if (message.contact) {
     const phone = message.contact.phone_number as string;
     const contactUserId = message.contact.user_id;
     if (!contactUserId || contactUserId === fromId) {
       await upsertUser(fromId, { phone, is_verified: true });
-      await sendMessage(chatId, `✅ Phone saved: \`${phone}\``, { reply_markup: mainMenuKeyboard(isAdminUser) });
       const name = [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" ") || "Unknown";
-      await notifyAdmin(`📱 *Phone shared*\n\n👤 ${name}\n🆔 \`${fromId}\`\n📱 \`${phone}\``);
+      await sendMessage(
+        chatId,
+        `✅ Verification সফল!\n📱 Phone: \`${phone}\`\n\n🎉 এবার পুরো বট ব্যবহার করতে পারবেন। নিচের menu থেকে বেছে নিন বা সরাসরি প্রশ্ন লিখুন।`,
+        { reply_markup: mainMenuKeyboard(isAdminUser) },
+      );
+      await notifyAdmin(`📱 *Phone shared / verified*\n\n👤 ${name}\n🆔 \`${fromId}\`\n📱 \`${phone}\``);
+    } else {
+      await sendMessage(chatId, "❗ অনুগ্রহ করে আপনার নিজের contact share করুন।", { reply_markup: CONTACT_KEYBOARD });
     }
+    return;
+  }
+
+  // ===== Verification gate: block until phone shared (admin exempt) =====
+  if (!isAdminUser && !existing?.is_verified) {
+    await sendMessage(
+      chatId,
+      "🔐 ব্যবহার শুরু করতে প্রথমে আপনার *Contact share* করতে হবে (verification)।\n\nনিচের button এ চাপ দিন 👇",
+      { reply_markup: CONTACT_KEYBOARD },
+    );
     return;
   }
 
@@ -305,9 +321,9 @@ async function handleMessage({
 আমি MHN AI — MAHENDRO এর তৈরি AI assistant।
 নিচের menu থেকে বেছে নিন অথবা সরাসরি প্রশ্ন লিখুন।
 
-💬 চ্যাট করুন যেকোনো ভাষায়
-🎨 ছবি বানান
-🔊 ভয়েস তৈরি করুন
+💬 যেকোনো ভাষায় চ্যাট
+✍️ HSC English Writing (Dialogue/Paragraph/Story)
+🎨 ছবি বানান  🔊 ভয়েস  🎵 মিউজিক
 📸 ছবি analyze করান
 
 🌐 ওয়েবসাইট: ${WEBSITE_URL}`;
@@ -321,14 +337,14 @@ async function handleMessage({
       `📚 *Help*
 
 💬 যেকোনো প্রশ্ন লিখুন — AI উত্তর দিবে
+✍️ \`Writing\` — HSC English Dialogue/Paragraph/Story
 🎨 \`/image <prompt>\` — ছবি বানান
 🔊 \`/voice <text>\` — Text-to-Speech
 🎵 \`/music <prompt>\` — Music (paid plan needed)
 📸 ছবি পাঠালে AI analyze করবে
 🔄 \`/new\` — নতুন chat শুরু করুন
-📞 \`/contact\` — Phone share করুন (optional)
 
-🌐 Website: ${WEBSITE_URL}${isAdminUser ? "\n\n👑 *Admin*\n/stats /users /broadcast <msg> /ban <id> /unban <id> /grantpro <id> /revokepro <id>" : ""}`,
+🌐 Website: ${WEBSITE_URL}${isAdminUser ? "\n\n👑 *Admin*\n/stats /users /broadcast <msg> /ban <id> /unban <id> /grantpro <id>" : ""}`,
       { reply_markup: mainMenuKeyboard(isAdminUser) },
     );
     return;
@@ -342,7 +358,7 @@ async function handleMessage({
   }
 
   if (text === "/contact") {
-    await sendMessage(chatId, "📱 Phone share করতে নিচের button চাপুন (optional)।", { reply_markup: CONTACT_KEYBOARD });
+    await sendMessage(chatId, "📱 Phone share করতে নিচের button চাপুন।", { reply_markup: CONTACT_KEYBOARD });
     return;
   }
 
