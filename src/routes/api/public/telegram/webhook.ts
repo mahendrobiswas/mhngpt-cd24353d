@@ -540,8 +540,19 @@ async function handleMessage({
     return;
   }
 
+  // ===== Unsupported features → redirect to website =====
+  if (isUnsupportedRequest(text)) {
+    await sendMessage(
+      chatId,
+      `🙏 দুঃখিত, এই কাজটি এখানে কিছু সীমাবদ্ধতার কারণে আমি করতে পারছি না।\n\n👉 অনুগ্রহ করে আমাদের website এ গিয়ে এই feature টি ব্যবহার করুন:\n${WEBSITE_URL}\n\nওখানে image edit, file upload, document analysis সহ সব advanced feature পাবেন।`,
+      { reply_markup: mainMenuKeyboard(isAdminUser) },
+    );
+    return;
+  }
+
   // ===== Intent =====
   const intent = detectIntent(text);
+
 
   if (intent.kind === "image") {
     if (!intent.prompt) {
