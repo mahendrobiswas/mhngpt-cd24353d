@@ -19,6 +19,77 @@ import {
 
 const WEBSITE_URL = "https://mhngpt.xyz";
 
+// ===== HSC English Writing types =====
+type WritingType = { key: string; label: string; examples: string[]; guidance: string };
+const WRITING_TYPES: WritingType[] = [
+  {
+    key: "dialogue",
+    label: "📞 Dialogue",
+    examples: [
+      "A dialogue between two friends about the importance of reading newspaper",
+      "Importance of learning English",
+      "How to keep good health",
+      "The benefits of early rising",
+    ],
+    guidance:
+      "Write a natural two-person dialogue (You & Friend / Rahim & Karim). Use short, simple sentences. Include greeting at start and farewell at end. Format: 'Name: line' on each line.",
+  },
+  {
+    key: "paragraph",
+    label: "📝 Paragraph",
+    examples: [
+      "A Tea Stall", "Tree Plantation", "Load Shedding", "A Winter Morning", "Your Mother", "Importance of Reading Newspaper",
+    ],
+    guidance:
+      "Write ONE single paragraph (no sub-headings, no bullet points). Cover what it is, where/when, why important, advantages, conclusion. Use very simple, common HSC words.",
+  },
+  {
+    key: "story",
+    label: "📖 Story / Completing Story",
+    examples: [
+      "The Thirsty Crow", "Slow and Steady Wins the Race", "Honesty is the Best Policy", "Where there is a will, there is a way",
+    ],
+    guidance:
+      "Write a short complete story with a clear beginning, middle, end and a moral at the end ('Moral: ...'). Simple past tense, easy words.",
+  },
+  {
+    key: "essay",
+    label: "🧾 Essay / Composition",
+    examples: [
+      "Student Life", "Duties of a Student", "Uses and Abuses of Mobile Phone", "Digital Bangladesh", "Climate Change",
+    ],
+    guidance:
+      "Write an essay with: Introduction, 2–3 short body paragraphs (with mini sub-points), and Conclusion. Simple sentences. Use clear connectors (Firstly, Moreover, In conclusion).",
+  },
+  {
+    key: "application",
+    label: "📨 Application / Letter",
+    examples: [
+      "Application to the Headmaster for a transfer certificate",
+      "Application for sick leave",
+      "Letter to your friend about your aim in life",
+      "Application for full free studentship",
+    ],
+    guidance:
+      "Follow exact HSC format. For application: Date, To (Headmaster + school + address), Subject, Sir, body (3 short paragraphs), 'Yours obediently', Name + Class + Roll. For personal letter: address+date, salutation, body, closing.",
+  },
+  {
+    key: "email",
+    label: "📧 Email",
+    examples: ["Email to your friend describing your hobby", "Email to father about your studies", "Email asking for a book"],
+    guidance:
+      "Format: From:, To:, Subject:, then body with greeting, 2–3 short paragraphs, sign-off. Simple words.",
+  },
+  {
+    key: "report",
+    label: "🗞️ Report Writing",
+    examples: ["A road accident", "A book fair", "Drug addiction in our country", "Traffic jam in Dhaka city"],
+    guidance:
+      "Newspaper-style. Start with a bold-style headline, then a dateline (Place, Date), then 2–3 short paragraphs answering What/Where/When/Who/Why/How. End with a reporter line.",
+  },
+];
+
+
 function safeEqual(a: string, b: string): boolean {
   const A = Buffer.from(a);
   const B = Buffer.from(b);
@@ -270,23 +341,39 @@ async function handleMessage({
     await notifyAdmin(`🆕 *New bot user*\n\n👤 ${name}\n🔗 ${uname}\n🆔 \`${fromId}\``);
   }
 
-  // First-time greet for new users (even if they didn't type /start)
-  if (isNewUser && text !== "/start" && !text.startsWith("/start ")) {
-    const greeting = `🤖 *MHN AI Bot এ স্বাগতম${message.from?.first_name ? ", " + message.from.first_name : ""}!* 👋\n\nআমি MHN AI — MAHENDRO এর তৈরি AI assistant।\nনিচের menu থেকে বেছে নিন অথবা সরাসরি প্রশ্ন লিখুন।\n\n💬 যেকোনো ভাষায় চ্যাট\n🧠 Model বেছে নিন (Free/Pro)\n🎨 ছবি, 🔊 ভয়েস, 🎵 মিউজিক\n📸 ছবি analyze\n\n🌐 ${WEBSITE_URL}`;
-    await sendMessage(chatId, greeting, { reply_markup: mainMenuKeyboard(isAdminUser) });
+  // First-time greet → ask for contact (verification required)
+  if (isNewUser && !message.contact) {
+    const greeting = `🤖 *MHN AI Bot এ স্বাগতম${message.from?.first_name ? ", " + message.from.first_name : ""}!* 👋\n\nআমি MHN AI — MAHENDRO এর তৈরি AI assistant।\n\n🔐 *Verification দরকার*\nবট ব্যবহার শুরু করতে নিচের button চাপ দিয়ে আপনার Contact share করুন। এটাই আপনার verification।`;
+    await sendMessage(chatId, greeting, { reply_markup: CONTACT_KEYBOARD });
+    return;
   }
 
-
-  // Contact (optional, just saves phone)
+  // Contact share (verification)
   if (message.contact) {
     const phone = message.contact.phone_number as string;
     const contactUserId = message.contact.user_id;
     if (!contactUserId || contactUserId === fromId) {
       await upsertUser(fromId, { phone, is_verified: true });
-      await sendMessage(chatId, `✅ Phone saved: \`${phone}\``, { reply_markup: mainMenuKeyboard(isAdminUser) });
       const name = [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" ") || "Unknown";
-      await notifyAdmin(`📱 *Phone shared*\n\n👤 ${name}\n🆔 \`${fromId}\`\n📱 \`${phone}\``);
+      await sendMessage(
+        chatId,
+        `✅ Verification সফল!\n📱 Phone: \`${phone}\`\n\n🎉 এবার পুরো বট ব্যবহার করতে পারবেন। নিচের menu থেকে বেছে নিন বা সরাসরি প্রশ্ন লিখুন।`,
+        { reply_markup: mainMenuKeyboard(isAdminUser) },
+      );
+      await notifyAdmin(`📱 *Phone shared / verified*\n\n👤 ${name}\n🆔 \`${fromId}\`\n📱 \`${phone}\``);
+    } else {
+      await sendMessage(chatId, "❗ অনুগ্রহ করে আপনার নিজের contact share করুন।", { reply_markup: CONTACT_KEYBOARD });
     }
+    return;
+  }
+
+  // ===== Verification gate: block until phone shared (admin exempt) =====
+  if (!isAdminUser && !existing?.is_verified) {
+    await sendMessage(
+      chatId,
+      "🔐 ব্যবহার শুরু করতে প্রথমে আপনার *Contact share* করতে হবে (verification)।\n\nনিচের button এ চাপ দিন 👇",
+      { reply_markup: CONTACT_KEYBOARD },
+    );
     return;
   }
 
@@ -305,9 +392,9 @@ async function handleMessage({
 আমি MHN AI — MAHENDRO এর তৈরি AI assistant।
 নিচের menu থেকে বেছে নিন অথবা সরাসরি প্রশ্ন লিখুন।
 
-💬 চ্যাট করুন যেকোনো ভাষায়
-🎨 ছবি বানান
-🔊 ভয়েস তৈরি করুন
+💬 যেকোনো ভাষায় চ্যাট
+✍️ HSC English Writing (Dialogue/Paragraph/Story)
+🎨 ছবি বানান  🔊 ভয়েস  🎵 মিউজিক
 📸 ছবি analyze করান
 
 🌐 ওয়েবসাইট: ${WEBSITE_URL}`;
@@ -321,14 +408,14 @@ async function handleMessage({
       `📚 *Help*
 
 💬 যেকোনো প্রশ্ন লিখুন — AI উত্তর দিবে
+✍️ \`Writing\` — HSC English Dialogue/Paragraph/Story
 🎨 \`/image <prompt>\` — ছবি বানান
 🔊 \`/voice <text>\` — Text-to-Speech
 🎵 \`/music <prompt>\` — Music (paid plan needed)
 📸 ছবি পাঠালে AI analyze করবে
 🔄 \`/new\` — নতুন chat শুরু করুন
-📞 \`/contact\` — Phone share করুন (optional)
 
-🌐 Website: ${WEBSITE_URL}${isAdminUser ? "\n\n👑 *Admin*\n/stats /users /broadcast <msg> /ban <id> /unban <id> /grantpro <id> /revokepro <id>" : ""}`,
+🌐 Website: ${WEBSITE_URL}${isAdminUser ? "\n\n👑 *Admin*\n/stats /users /broadcast <msg> /ban <id> /unban <id> /grantpro <id>" : ""}`,
       { reply_markup: mainMenuKeyboard(isAdminUser) },
     );
     return;
@@ -342,7 +429,7 @@ async function handleMessage({
   }
 
   if (text === "/contact") {
-    await sendMessage(chatId, "📱 Phone share করতে নিচের button চাপুন (optional)।", { reply_markup: CONTACT_KEYBOARD });
+    await sendMessage(chatId, "📱 Phone share করতে নিচের button চাপুন।", { reply_markup: CONTACT_KEYBOARD });
     return;
   }
 
@@ -398,6 +485,48 @@ async function handleMessage({
     await runMusic(chatId, text, isAdminUser);
     return;
   }
+
+  // ===== Writing flow: pick → topic → words → generate =====
+  if (pending === "write_pick" && text) {
+    const n = Number(text.trim());
+    if (!n || n < 1 || n > WRITING_TYPES.length) {
+      await sendMessage(chatId, `❗ 1 থেকে ${WRITING_TYPES.length} এর মধ্যে নাম্বার দিন।`, { reply_markup: mainMenuKeyboard(isAdminUser) });
+      return;
+    }
+    const t = WRITING_TYPES[n - 1];
+    await setPending(fromId, `write_topic:${n}`);
+    await sendMessage(
+      chatId,
+      `✍️ *${t.label}* সিলেক্ট হলো।\n\n📝 এবার বলুন *কোন বিষয়ের উপর* লিখবেন?\n\n*কিছু উদাহরণ:*\n${t.examples.map((e) => `• ${e}`).join("\n")}\n\nপরের মেসেজে topic লিখুন (বাংলা/English দুটোই চলবে)।`,
+    );
+    return;
+  }
+  if (pending?.startsWith("write_topic:") && text) {
+    const idx = Number(pending.slice("write_topic:".length));
+    const topic = text.trim();
+    await setPending(fromId, `write_words:${idx}|${topic}`);
+    await sendMessage(
+      chatId,
+      `📏 কত word এর মধ্যে লিখব?\n\n*সাধারণ HSC range:*\n• Paragraph: 150–250\n• Dialogue: 200–300\n• Story: 200–350\n• Essay/Composition: 300–500\n\nপরের মেসেজে শুধু একটি সংখ্যা দিন (যেমন: \`200\`)।`,
+    );
+    return;
+  }
+  if (pending?.startsWith("write_words:") && text) {
+    const rest = pending.slice("write_words:".length);
+    const sep = rest.indexOf("|");
+    const idx = Number(rest.slice(0, sep));
+    const topic = rest.slice(sep + 1);
+    const words = Math.max(50, Math.min(1000, Number(text.replace(/[^0-9]/g, "")) || 200));
+    await setPending(fromId, null);
+    const t = WRITING_TYPES[idx - 1];
+    if (!t) {
+      await sendMessage(chatId, "❗ কিছু ভুল হয়েছে, আবার শুরু করুন।", { reply_markup: mainMenuKeyboard(isAdminUser) });
+      return;
+    }
+    await runWriting(chatId, fromId, t, topic, words, isAdminUser);
+    return;
+  }
+
 
   // ===== Photo input → AI vision =====
   if (message.photo && Array.isArray(message.photo) && message.photo.length) {
@@ -497,6 +626,35 @@ async function runMusic(chatId: number, prompt: string, isAdminUser: boolean) {
   await sendAudioBuffer(chatId, buf, `🎵 ${prompt.slice(0, 100)}`, "music.mp3", { reply_markup: JSON.stringify(mainMenuKeyboard(isAdminUser)) });
 }
 
+async function runWriting(chatId: number, fromId: number, t: WritingType, topic: string, words: number, isAdminUser: boolean) {
+  await sendChatAction(chatId, "typing");
+  const system = `You are an expert HSC (Higher Secondary, Bangladesh) English writing tutor.
+Your job: generate the BEST possible HSC-level English writing piece using the SIMPLEST, most COMMON, easy-to-memorize words and short sentences.
+
+Hard rules:
+- Target word count: about ${words} words (±10%). Stay close to this.
+- Audience: Bangladeshi HSC students. Vocabulary must match current NCTB / HSC English syllabus level — never use rare or fancy words.
+- Sentence style: short, clear, easy to memorize. Avoid complex clauses.
+- Use common HSC-favourite phrases and connectors (Firstly, Secondly, Moreover, In addition, On the other hand, In conclusion, etc.).
+- Do not add explanations, translations, or any Bengali. Output ONLY the writing piece in English.
+- Do not add a preface like "Here is your...". Just the writing.
+
+Type: ${t.label}
+Type-specific guidance:
+${t.guidance}`;
+
+  const userPrompt = `Topic: ${topic}\n\nWrite the ${t.label} now in approximately ${words} words, using the easiest HSC vocabulary so a student can memorize it easily.`;
+
+  const reply = await callAI(userPrompt, [], undefined, system);
+  await appendHistory(fromId, "user", `[writing:${t.key}] ${topic} (~${words}w)`);
+  await appendHistory(fromId, "assistant", reply);
+  await sendMessage(
+    chatId,
+    `✍️ *${t.label}*\n📝 _${topic}_  •  ~${words} words\n\n${reply}`,
+    { reply_markup: mainMenuKeyboard(isAdminUser) },
+  );
+}
+
 // ===== Main menu handlers =====
 async function handleMainMenu(fromId: number, chatId: number, text: string, isAdminUser: boolean): Promise<boolean> {
   switch (text) {
@@ -515,6 +673,15 @@ async function handleMainMenu(fromId: number, chatId: number, text: string, isAd
     case "📸 Analyze Photo":
       await sendMessage(chatId, "📸 যে ছবি analyze করাতে চান সেটি পাঠান (caption এ প্রশ্ন লিখতে পারেন)।");
       return true;
+    case "✍️ Writing": {
+      await setPending(fromId, "write_pick");
+      const lines = WRITING_TYPES.map((t, i) => `${i + 1}. ${t.label}`).join("\n");
+      await sendMessage(
+        chatId,
+        `✍️ *HSC English Writing Generator*\n\nকী তৈরি করতে চান? নিচের যেকোনো একটির *নাম্বার* দিন:\n\n${lines}\n\nএরপরে আমি জিজ্ঞেস করব topic ও কত word এর মধ্যে লিখব। লেখাটা হবে সবচেয়ে সহজ, সাবলীল HSC-level English — যাতে সহজে মুখস্থ করা যায়।`,
+      );
+      return true;
+    }
     case "🧠 Model": {
       await showModelPicker(fromId, chatId, isAdminUser);
       return true;
