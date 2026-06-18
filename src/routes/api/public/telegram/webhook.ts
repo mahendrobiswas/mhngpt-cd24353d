@@ -644,6 +644,15 @@ async function handleMainMenu(fromId: number, chatId: number, text: string, isAd
     case "📸 Analyze Photo":
       await sendMessage(chatId, "📸 যে ছবি analyze করাতে চান সেটি পাঠান (caption এ প্রশ্ন লিখতে পারেন)।");
       return true;
+    case "✍️ Writing": {
+      await setPending(fromId, "write_pick");
+      const lines = WRITING_TYPES.map((t, i) => `${i + 1}. ${t.label}`).join("\n");
+      await sendMessage(
+        chatId,
+        `✍️ *HSC English Writing Generator*\n\nকী তৈরি করতে চান? নিচের যেকোনো একটির *নাম্বার* দিন:\n\n${lines}\n\nএরপরে আমি জিজ্ঞেস করব topic ও কত word এর মধ্যে লিখব। লেখাটা হবে সবচেয়ে সহজ, সাবলীল HSC-level English — যাতে সহজে মুখস্থ করা যায়।`,
+      );
+      return true;
+    }
     case "🧠 Model": {
       await showModelPicker(fromId, chatId, isAdminUser);
       return true;
