@@ -114,7 +114,25 @@ function safeEqual(a: string, b: string): boolean {
   return A.length === B.length && timingSafeEqual(A, B);
 }
 
+// ===== Unsupported on Telegram → redirect to website =====
+function isUnsupportedRequest(text: string): boolean {
+  const t = text.toLowerCase();
+  // Image editing / modification of an existing picture
+  if (/\b(edit|modify|change|retouch|enhance|upscale|remove\s+background|background\s+remove|inpaint|outpaint)\b.*\b(image|picture|photo|pic)\b/i.test(t)) return true;
+  if (/\b(image|picture|photo|pic)\b.*\b(edit|modify|change|retouch|enhance|upscale)\b/i.test(t)) return true;
+  if (/(ছবি|সবি|ফটো|পিকচার).{0,20}(এডিট|পরিবর্তন|বদল|রিটাচ|ব্যাকগ্রাউন্ড|background)/i.test(text)) return true;
+  if (/(এডিট|পরিবর্তন|রিটাচ).{0,20}(ছবি|সবি|ফটো|পিকচার)/i.test(text)) return true;
+  // File / document / pdf upload-analysis
+  if (/\b(upload|attach|analyze)\b.*\b(pdf|doc|docx|file|document)\b/i.test(t)) return true;
+  if (/(pdf|ডকুমেন্ট|ফাইল).{0,20}(আপলোড|এনালাইসিস|পড়|বিশ্লেষণ)/i.test(text)) return true;
+  // Video generation
+  if (/\b(generate|create|make)\b.*\b(video|movie|clip)\b/i.test(t)) return true;
+  if (/(ভিডিও|মুভি).{0,15}(বানাও|তৈরি|generate)/i.test(text)) return true;
+  return false;
+}
+
 // ===== Intent detection =====
+
 function detectIntent(text: string): { kind: "image" | "voice" | "music" | "chat"; prompt: string } {
   const t = text.trim();
   const lower = t.toLowerCase();
@@ -506,46 +524,13 @@ async function handleMessage({
     return;
   }
 
-  // ===== Writing flow: pick → topic → words → generate =====
-  if (pending === "write_pick" && text) {
-    const n = Number(text.trim());
-    if (!n || n < 1 || n > WRITING_TYPES.length) {
-      await sendMessage(chatId, `❗ 1 থেকে ${WRITING_TYPES.length} এর মধ্যে নাম্বার দিন।`, { reply_markup: mainMenuKeyboard(isAdminUser) });
-      return;
-    }
-    const t = WRITING_TYPES[n - 1];
-    await setPending(fromId, `write_topic:${n}`);
-    await sendMessage(
-      chatId,
-      `✍️ *${t.label}* সিলেক্ট হলো।\n\n📝 এবার বলুন *কোন বিষয়ের উপর* লিখবেন?\n\n*কিছু উদাহরণ:*\n${t.examples.map((e) => `• ${e}`).join("\n")}\n\nপরের মেসেজে topic লিখুন (বাংলা/English দুটোই চলবে)।`,
-    );
-    return;
-  }
-  if (pending?.startsWith("write_topic:") && text) {
-    const idx = Number(pending.slice("write_topic:".length));
-    const topic = text.trim();
-    await setPending(fromId, `write_words:${idx}|${topic}`);
-    await sendMessage(
-      chatId,
-      `📏 কত word এর মধ্যে লিখব?\n\n*সাধারণ HSC range:*\n• Paragraph: 150–250\n• Dialogue: 200–300\n• Story: 200–350\n• Essay/Composition: 300–500\n\nপরের মেসেজে শুধু একটি সংখ্যা দিন (যেমন: \`200\`)।`,
-    );
-    return;
-  }
-  if (pending?.startsWith("write_words:") && text) {
-    const rest = pending.slice("write_words:".length);
-    const sep = rest.indexOf("|");
-    const idx = Number(rest.slice(0, sep));
-    const topic = rest.slice(sep + 1);
-    const words = Math.max(50, Math.min(1000, Number(text.replace(/[^0-9]/g, "")) || 200));
+  // ===== Writing flow (free-form): user just describes; AI infers everything =====
+  if (pending === "write_free" && text) {
     await setPending(fromId, null);
-    const t = WRITING_TYPES[idx - 1];
-    if (!t) {
-      await sendMessage(chatId, "❗ কিছু ভুল হয়েছে, আবার শুরু করুন।", { reply_markup: mainMenuKeyboard(isAdminUser) });
-      return;
-    }
-    await runWriting(chatId, fromId, t, topic, words, isAdminUser);
+    await runWritingFree(chatId, fromId, text, isAdminUser);
     return;
   }
+
 
 
   // ===== Photo input → AI vision =====
@@ -573,8 +558,19 @@ async function handleMessage({
     return;
   }
 
+  // ===== Unsupported features → redirect to website =====
+  if (isUnsupportedRequest(text)) {
+    await sendMessage(
+      chatId,
+      `🙏 দুঃখিত, এই কাজটি এখানে কিছু সীমাবদ্ধতার কারণে আমি করতে পারছি না।\n\n👉 অনুগ্রহ করে আমাদের website এ গিয়ে এই feature টি ব্যবহার করুন:\n${WEBSITE_URL}\n\nওখানে image edit, file upload, document analysis সহ সব advanced feature পাবেন।`,
+      { reply_markup: mainMenuKeyboard(isAdminUser) },
+    );
+    return;
+  }
+
   // ===== Intent =====
   const intent = detectIntent(text);
+
 
   if (intent.kind === "image") {
     if (!intent.prompt) {
@@ -694,18 +690,20 @@ async function handleMainMenu(fromId: number, chatId: number, text: string, isAd
       await sendMessage(chatId, "📸 যে ছবি analyze করাতে চান সেটি পাঠান (caption এ প্রশ্ন লিখতে পারেন)।");
       return true;
     case "✍️ Writing": {
-      await setPending(fromId, "write_pick");
-      const lines = WRITING_TYPES.map((t, i) => `${i + 1}. ${t.label}`).join("\n");
+      await setPending(fromId, "write_free");
       await sendMessage(
         chatId,
-        `✍️ *HSC English Writing Generator*\n\nকী তৈরি করতে চান? নিচের যেকোনো একটির *নাম্বার* দিন:\n\n${lines}\n\nএরপরে আমি জিজ্ঞেস করব topic ও কত word এর মধ্যে লিখব। লেখাটা হবে সবচেয়ে সহজ, সাবলীল HSC-level English — যাতে সহজে মুখস্থ করা যায়।`,
+        `✍️ *HSC English Writing Generator*\n\nএবার শুধু একটা মেসেজে বলে দিন কী লিখতে চান — type, topic, word count যা যা লাগবে সব একসাথে লিখলেই হবে।\nআমি বুঝে নেব এবং HSC NCTB syllabus অনুযায়ী সবচেয়ে সহজ, সাবলীল শব্দে লিখে দেব — যাতে সহজে মুখস্থ করা যায়।\n\n*উদাহরণ:*\n• \`Tree Plantation নিয়ে 200 word এর paragraph\`\n• \`Dialogue between two friends about importance of reading newspaper, 250 words\`\n• \`Honesty is the best policy — completing story\`\n• \`Headmaster বরাবর transfer certificate এর application\`\n• \`Digital Bangladesh নিয়ে একটা ছোট essay\`\n\nএখন আপনার লেখার বর্ণনা পরের মেসেজে দিন 👇`,
       );
       return true;
     }
+
     case "🧠 Model": {
       await showModelPicker(fromId, chatId, isAdminUser);
       return true;
     }
+
+
     case "💎 Pro":
       await sendMessage(
         chatId,
@@ -1243,4 +1241,40 @@ async function callAI(prompt: string, history: { role: "user" | "assistant"; con
     console.error("callAI error", e);
     return "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
   }
+}
+
+async function runWritingFree(
+  chatId: number,
+  fromId: number,
+  request: string,
+  isAdminUser: boolean,
+) {
+  await sendChatAction(chatId, "typing");
+  const system = `You are an expert HSC (Higher Secondary, Bangladesh) English writing tutor.
+
+The student will send ONE free-form message (in Bangla, English, or mixed) describing what they want — it may mention the type (paragraph / dialogue / story / completing story / essay / composition / application / letter / email / report), the topic, and optionally a word count.
+
+Your job:
+1. Read the request carefully and INFER the type, topic, and target word count yourself. If word count is not given, pick a sensible HSC-standard length (Paragraph 180–220, Dialogue 220–280, Story 220–320, Essay 350–500, Application/Letter 150–220, Email 120–180, Report 200–300).
+2. Generate the BEST possible HSC-level piece following the current NCTB / HSC English syllabus.
+3. Use the SIMPLEST, most COMMON, easy-to-memorize words and SHORT sentences. Avoid rare or fancy vocabulary.
+4. Use HSC-favourite connectors: Firstly, Secondly, Moreover, In addition, On the other hand, In conclusion, etc.
+5. Follow the correct HSC FORMAT for the inferred type:
+   - Paragraph: ONE single paragraph, no sub-headings.
+   - Dialogue: "Name: line" on each line, with greetings and farewell.
+   - Story: clear beginning–middle–end, simple past tense, end with "Moral: ...".
+   - Essay/Composition: Introduction + 2–3 short body paragraphs + Conclusion.
+   - Application: Date, To (Headmaster + school + address), Subject, Sir, body (2–3 short paragraphs), "Yours obediently", Name + Class + Roll.
+   - Personal Letter: address+date, salutation, body, closing.
+   - Email: From:, To:, Subject:, body.
+   - Report: bold headline, dateline (Place, Date), 2–3 short paragraphs (What/Where/When/Who/Why/How), reporter line at the end.
+6. Output ONLY the writing piece in English. No Bangla, no translation, no preface like "Here is your...". Start with one short header line in the form: "Type: <type> | Topic: <topic> | ~<N> words" — then a blank line, then the piece.`;
+
+  const userPrompt = `Student's request:\n"""${request}"""\n\nNow write it.`;
+  const reply = await callAI(userPrompt, [], undefined, system);
+  await appendHistory(fromId, "user", `[writing] ${request}`);
+  await appendHistory(fromId, "assistant", reply);
+  await sendMessage(chatId, `✍️\n${reply}`, {
+    reply_markup: mainMenuKeyboard(isAdminUser),
+  });
 }
