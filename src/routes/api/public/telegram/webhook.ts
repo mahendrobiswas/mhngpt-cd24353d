@@ -626,6 +626,35 @@ async function runMusic(chatId: number, prompt: string, isAdminUser: boolean) {
   await sendAudioBuffer(chatId, buf, `🎵 ${prompt.slice(0, 100)}`, "music.mp3", { reply_markup: JSON.stringify(mainMenuKeyboard(isAdminUser)) });
 }
 
+async function runWriting(chatId: number, fromId: number, t: WritingType, topic: string, words: number, isAdminUser: boolean) {
+  await sendChatAction(chatId, "typing");
+  const system = `You are an expert HSC (Higher Secondary, Bangladesh) English writing tutor.
+Your job: generate the BEST possible HSC-level English writing piece using the SIMPLEST, most COMMON, easy-to-memorize words and short sentences.
+
+Hard rules:
+- Target word count: about ${words} words (±10%). Stay close to this.
+- Audience: Bangladeshi HSC students. Vocabulary must match current NCTB / HSC English syllabus level — never use rare or fancy words.
+- Sentence style: short, clear, easy to memorize. Avoid complex clauses.
+- Use common HSC-favourite phrases and connectors (Firstly, Secondly, Moreover, In addition, On the other hand, In conclusion, etc.).
+- Do not add explanations, translations, or any Bengali. Output ONLY the writing piece in English.
+- Do not add a preface like "Here is your...". Just the writing.
+
+Type: ${t.label}
+Type-specific guidance:
+${t.guidance}`;
+
+  const userPrompt = `Topic: ${topic}\n\nWrite the ${t.label} now in approximately ${words} words, using the easiest HSC vocabulary so a student can memorize it easily.`;
+
+  const reply = await callAI(userPrompt, [], undefined, system);
+  await appendHistory(fromId, "user", `[writing:${t.key}] ${topic} (~${words}w)`);
+  await appendHistory(fromId, "assistant", reply);
+  await sendMessage(
+    chatId,
+    `✍️ *${t.label}*\n📝 _${topic}_  •  ~${words} words\n\n${reply}`,
+    { reply_markup: mainMenuKeyboard(isAdminUser) },
+  );
+}
+
 // ===== Main menu handlers =====
 async function handleMainMenu(fromId: number, chatId: number, text: string, isAdminUser: boolean): Promise<boolean> {
   switch (text) {
