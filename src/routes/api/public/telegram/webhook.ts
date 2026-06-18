@@ -672,36 +672,8 @@ async function handleMainMenu(fromId: number, chatId: number, text: string, isAd
     case "🧠 Model": {
       await showModelPicker(fromId, chatId, isAdminUser);
       return true;
-}
+    }
 
-async function runWritingFree(chatId: number, fromId: number, request: string, isAdminUser: boolean) {
-  await sendChatAction(chatId, "typing");
-  const system = `You are an expert HSC (Higher Secondary, Bangladesh) English writing tutor.
-
-The student will send ONE free-form message (in Bangla, English, or mixed) describing what they want — it may mention the type (paragraph / dialogue / story / completing story / essay / composition / application / letter / email / report), the topic, and optionally a word count.
-
-Your job:
-1. Read the request carefully and INFER the type, topic, and target word count yourself. If word count is not given, pick a sensible HSC-standard length (Paragraph 180–220, Dialogue 220–280, Story 220–320, Essay 350–500, Application/Letter 150–220, Email 120–180, Report 200–300).
-2. Generate the BEST possible HSC-level piece following the current NCTB / HSC English syllabus.
-3. Use the SIMPLEST, most COMMON, easy-to-memorize words and SHORT sentences. Avoid rare or fancy vocabulary.
-4. Use HSC-favourite connectors: Firstly, Secondly, Moreover, In addition, On the other hand, In conclusion, etc.
-5. Follow the correct HSC FORMAT for the inferred type:
-   - Paragraph: ONE single paragraph, no sub-headings.
-   - Dialogue: "Name: line" on each line, greetings + farewell.
-   - Story: clear beginning–middle–end, simple past tense, end with "Moral: ...".
-   - Essay/Composition: Introduction + 2–3 short body paragraphs + Conclusion.
-   - Application: Date, To (Headmaster + school + address), Subject, Sir, body (2–3 short paragraphs), "Yours obediently", Name + Class + Roll.
-   - Personal Letter: address+date, salutation, body, closing.
-   - Email: From:, To:, Subject:, body.
-   - Report: bold headline, dateline (Place, Date), 2–3 short paragraphs (What/Where/When/Who/Why/How), reporter line at end.
-6. Output ONLY the writing piece in English. No Bangla, no translation, no preface like "Here is your...". Start a single short header line in the form: "Type: <type> | Topic: <topic> | ~<N> words" — then a blank line, then the piece.`;
-
-  const userPrompt = `Student's request:\n"""${request}"""\n\nNow write it.`;
-
-  const reply = await callAI(userPrompt, [], undefined, system);
-  await appendHistory(fromId, "user", `[writing] ${request}`);
-  await appendHistory(fromId, "assistant", reply);
-  await sendMessage(chatId, `✍️\n${reply}`, { reply_markup: mainMenuKeyboard(isAdminUser) });
 
     case "💎 Pro":
       await sendMessage(
