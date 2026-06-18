@@ -506,46 +506,13 @@ async function handleMessage({
     return;
   }
 
-  // ===== Writing flow: pick → topic → words → generate =====
-  if (pending === "write_pick" && text) {
-    const n = Number(text.trim());
-    if (!n || n < 1 || n > WRITING_TYPES.length) {
-      await sendMessage(chatId, `❗ 1 থেকে ${WRITING_TYPES.length} এর মধ্যে নাম্বার দিন।`, { reply_markup: mainMenuKeyboard(isAdminUser) });
-      return;
-    }
-    const t = WRITING_TYPES[n - 1];
-    await setPending(fromId, `write_topic:${n}`);
-    await sendMessage(
-      chatId,
-      `✍️ *${t.label}* সিলেক্ট হলো।\n\n📝 এবার বলুন *কোন বিষয়ের উপর* লিখবেন?\n\n*কিছু উদাহরণ:*\n${t.examples.map((e) => `• ${e}`).join("\n")}\n\nপরের মেসেজে topic লিখুন (বাংলা/English দুটোই চলবে)।`,
-    );
-    return;
-  }
-  if (pending?.startsWith("write_topic:") && text) {
-    const idx = Number(pending.slice("write_topic:".length));
-    const topic = text.trim();
-    await setPending(fromId, `write_words:${idx}|${topic}`);
-    await sendMessage(
-      chatId,
-      `📏 কত word এর মধ্যে লিখব?\n\n*সাধারণ HSC range:*\n• Paragraph: 150–250\n• Dialogue: 200–300\n• Story: 200–350\n• Essay/Composition: 300–500\n\nপরের মেসেজে শুধু একটি সংখ্যা দিন (যেমন: \`200\`)।`,
-    );
-    return;
-  }
-  if (pending?.startsWith("write_words:") && text) {
-    const rest = pending.slice("write_words:".length);
-    const sep = rest.indexOf("|");
-    const idx = Number(rest.slice(0, sep));
-    const topic = rest.slice(sep + 1);
-    const words = Math.max(50, Math.min(1000, Number(text.replace(/[^0-9]/g, "")) || 200));
+  // ===== Writing flow (free-form): user just describes; AI infers everything =====
+  if (pending === "write_free" && text) {
     await setPending(fromId, null);
-    const t = WRITING_TYPES[idx - 1];
-    if (!t) {
-      await sendMessage(chatId, "❗ কিছু ভুল হয়েছে, আবার শুরু করুন।", { reply_markup: mainMenuKeyboard(isAdminUser) });
-      return;
-    }
-    await runWriting(chatId, fromId, t, topic, words, isAdminUser);
+    await runWritingFree(chatId, fromId, text, isAdminUser);
     return;
   }
+
 
 
   // ===== Photo input → AI vision =====
