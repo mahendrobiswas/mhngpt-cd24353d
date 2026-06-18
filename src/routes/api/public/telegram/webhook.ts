@@ -114,7 +114,25 @@ function safeEqual(a: string, b: string): boolean {
   return A.length === B.length && timingSafeEqual(A, B);
 }
 
+// ===== Unsupported on Telegram → redirect to website =====
+function isUnsupportedRequest(text: string): boolean {
+  const t = text.toLowerCase();
+  // Image editing / modification of an existing picture
+  if (/\b(edit|modify|change|retouch|enhance|upscale|remove\s+background|background\s+remove|inpaint|outpaint)\b.*\b(image|picture|photo|pic)\b/i.test(t)) return true;
+  if (/\b(image|picture|photo|pic)\b.*\b(edit|modify|change|retouch|enhance|upscale)\b/i.test(t)) return true;
+  if (/(ছবি|সবি|ফটো|পিকচার).{0,20}(এডিট|পরিবর্তন|বদল|রিটাচ|ব্যাকগ্রাউন্ড|background)/i.test(text)) return true;
+  if (/(এডিট|পরিবর্তন|রিটাচ).{0,20}(ছবি|সবি|ফটো|পিকচার)/i.test(text)) return true;
+  // File / document / pdf upload-analysis
+  if (/\b(upload|attach|analyze)\b.*\b(pdf|doc|docx|file|document)\b/i.test(t)) return true;
+  if (/(pdf|ডকুমেন্ট|ফাইল).{0,20}(আপলোড|এনালাইসিস|পড়|বিশ্লেষণ)/i.test(text)) return true;
+  // Video generation
+  if (/\b(generate|create|make)\b.*\b(video|movie|clip)\b/i.test(t)) return true;
+  if (/(ভিডিও|মুভি).{0,15}(বানাও|তৈরি|generate)/i.test(text)) return true;
+  return false;
+}
+
 // ===== Intent detection =====
+
 function detectIntent(text: string): { kind: "image" | "voice" | "music" | "chat"; prompt: string } {
   const t = text.trim();
   const lower = t.toLowerCase();
