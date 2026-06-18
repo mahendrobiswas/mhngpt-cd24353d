@@ -131,10 +131,11 @@ export const REMOVE_KEYBOARD = { remove_keyboard: true };
 export function mainMenuKeyboard(isAdminUser: boolean) {
   const rows: Array<Array<{ text: string }>> = [
     [{ text: "💬 New Chat" }, { text: "🧠 Model" }],
+    [{ text: "✍️ Writing" }, { text: "📸 Analyze Photo" }],
     [{ text: "🎨 Image" }, { text: "🔊 Voice" }],
-    [{ text: "🎵 Music" }, { text: "📸 Analyze Photo" }],
-    [{ text: "📊 My Usage" }, { text: "💎 Pro" }],
-    [{ text: "❓ Help" }, { text: "🌐 Website" }],
+    [{ text: "🎵 Music" }, { text: "💎 Pro" }],
+    [{ text: "📊 My Usage" }, { text: "❓ Help" }],
+    [{ text: "🌐 Website" }],
   ];
   if (isAdminUser) rows.push([{ text: "👑 Admin Panel" }]);
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
