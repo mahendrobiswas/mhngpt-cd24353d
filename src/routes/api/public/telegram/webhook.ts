@@ -742,10 +742,11 @@ async function handleMainMenu(fromId: number, chatId: number, text: string, isAd
       await sendMessage(chatId, "📸 যে ছবি analyze করাতে চান সেটি পাঠান (caption এ প্রশ্ন লিখতে পারেন)।");
       return true;
     case "✍️ Writing": {
-      await setPending(fromId, "write_free");
+      await setPending(fromId, "write_pick");
+      const list = WRITING_TYPES.map((t, i) => `${i + 1}. ${t.label}`).join("\n");
       await sendMessage(
         chatId,
-        `✍️ *HSC English Writing Generator*\n\nএবার শুধু একটা মেসেজে বলে দিন কী লিখতে চান — type, topic, word count যা যা লাগবে সব একসাথে লিখলেই হবে।\nআমি বুঝে নেব এবং HSC NCTB syllabus অনুযায়ী সবচেয়ে সহজ, সাবলীল শব্দে লিখে দেব — যাতে সহজে মুখস্থ করা যায়।\n\n*উদাহরণ:*\n• \`Tree Plantation নিয়ে 200 word এর paragraph\`\n• \`Dialogue between two friends about importance of reading newspaper, 250 words\`\n• \`Honesty is the best policy — completing story\`\n• \`Headmaster বরাবর transfer certificate এর application\`\n• \`Digital Bangladesh নিয়ে একটা ছোট essay\`\n\nএখন আপনার লেখার বর্ণনা পরের মেসেজে দিন 👇`,
+        `✍️ *HSC English Writing Generator*\n\nকোন ধরনের লেখা চান? নিচের list থেকে শুধু একটা number পাঠান:\n\n${list}\n\nউদাহরণ: \`2\` পাঠালে Paragraph সিলেক্ট হবে।`,
       );
       return true;
     }
