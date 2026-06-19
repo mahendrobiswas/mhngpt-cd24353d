@@ -936,10 +936,10 @@ async function handleAdminMenu(fromId: number, chatId: number, text: string, exi
       return true;
     case "🧠 AI Train":
       await runListKnowledge(chatId);
-      await setPending(fromId, "admin_addknow");
+      await setPending(fromId, "admin_train");
       await sendMessage(
         chatId,
-        "🧠 *Add Knowledge*\n\nFormat (pipe-separated):\n`title | keywords (comma) | content`\n\nউদাহরণ:\n`Office hours | hours,timing | We are open 9am-9pm daily.`\n\nবাতিল করতে ⬅️ Back to Main চাপুন।",
+        "🧠 *AI Train (Chat Mode)*\n\nএখন আমার সাথে normal চ্যাটের মতো কথা বলুন — যা যা শেখাতে চান বলে দিন। আমি নিজে বুঝে নেব, knowledge হিসেবে save করব এবং পরবর্তী reply তে সেগুলো ব্যবহার করব।\n\n*উদাহরণ:*\n• `আমাদের office সকাল 9টা থেকে রাত 9টা পর্যন্ত খোলা থাকে।`\n• `Pro plan এর দাম 200 taka per month, bKash এ পেমেন্ট নেওয়া হয়।`\n• `Founder এর নাম MAHENDRO, website mhngpt.xyz`\n\nবেরোতে ⬅️ Back to Main চাপুন।",
         { reply_markup: adminMenuKeyboard() },
       );
       return true;
