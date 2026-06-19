@@ -1296,38 +1296,87 @@ async function callAI(prompt: string, history: { role: "user" | "assistant"; con
   }
 }
 
-async function runWritingFree(
-  chatId: number,
-  fromId: number,
-  request: string,
-  isAdminUser: boolean,
-) {
+// ===== AI Train: conversational knowledge ingestion =====
+async function runTrainChat(chatId: number, fromId: number, text: string) {
   await sendChatAction(chatId, "typing");
-  const system = `You are an expert HSC (Higher Secondary, Bangladesh) English writing tutor.
 
-The student will send ONE free-form message (in Bangla, English, or mixed) describing what they want — it may mention the type (paragraph / dialogue / story / completing story / essay / composition / application / letter / email / report), the topic, and optionally a word count.
+  const system = `You are a knowledge-extraction agent for the MHN AI bot's admin training mode.
+The admin will chat with you in Bangla, English, or mixed — telling you facts, rules, instructions, prices, contact info, policies, FAQ answers, or anything the bot should remember and use in future replies.
 
 Your job:
-1. Read the request carefully and INFER the type, topic, and target word count yourself. If word count is not given, pick a sensible HSC-standard length (Paragraph 180–220, Dialogue 220–280, Story 220–320, Essay 350–500, Application/Letter 150–220, Email 120–180, Report 200–300).
-2. Generate the BEST possible HSC-level piece following the current NCTB / HSC English syllabus.
-3. Use the SIMPLEST, most COMMON, easy-to-memorize words and SHORT sentences. Avoid rare or fancy vocabulary.
-4. Use HSC-favourite connectors: Firstly, Secondly, Moreover, In addition, On the other hand, In conclusion, etc.
-5. Follow the correct HSC FORMAT for the inferred type:
-   - Paragraph: ONE single paragraph, no sub-headings.
-   - Dialogue: "Name: line" on each line, with greetings and farewell.
-   - Story: clear beginning–middle–end, simple past tense, end with "Moral: ...".
-   - Essay/Composition: Introduction + 2–3 short body paragraphs + Conclusion.
-   - Application: Date, To (Headmaster + school + address), Subject, Sir, body (2–3 short paragraphs), "Yours obediently", Name + Class + Roll.
-   - Personal Letter: address+date, salutation, body, closing.
-   - Email: From:, To:, Subject:, body.
-   - Report: bold headline, dateline (Place, Date), 2–3 short paragraphs (What/Where/When/Who/Why/How), reporter line at the end.
-6. Output ONLY the writing piece in English. No Bangla, no translation, no preface like "Here is your...". Start with one short header line in the form: "Type: <type> | Topic: <topic> | ~<N> words" — then a blank line, then the piece.`;
+1. Read the admin's message and extract every distinct piece of useful knowledge from it (there may be one, or several).
+2. For each fact, produce:
+   - title: a short label (3–8 words, English preferred)
+   - keywords: 2–6 lowercase tokens / short phrases users might mention (mix of Bangla + English when relevant)
+   - content: a clean, self-contained statement of the fact, written in the same language(s) the admin used, in 1–3 short sentences. Rewrite for clarity but keep meaning exact. Do NOT invent details.
+   - priority: "high" if it looks like a core policy/identity/price/contact fact; otherwise "medium".
+3. Skip greetings, small talk, or anything that is not a durable fact to remember.
 
-  const userPrompt = `Student's request:\n"""${request}"""\n\nNow write it.`;
-  const reply = await callAI(userPrompt, [], undefined, system);
-  await appendHistory(fromId, "user", `[writing] ${request}`);
-  await appendHistory(fromId, "assistant", reply);
-  await sendMessage(chatId, `✍️\n${reply}`, {
-    reply_markup: mainMenuKeyboard(isAdminUser),
-  });
+Output STRICTLY this JSON shape and nothing else (no prose, no markdown):
+{"items":[{"title":"...","keywords":["..."],"content":"...","priority":"high|medium"}]}
+If there is nothing worth saving, output {"items":[]}.`;
+
+  let raw = "";
+  try {
+    raw = await callAI(text, [], undefined, system);
+  } catch (e) {
+    console.error("train extract failed", e);
+  }
+
+  // Try to parse JSON out of the model output
+  let items: Array<{ title?: string; keywords?: string[]; content?: string; priority?: string }> = [];
+  try {
+    const m = raw.match(/\{[\s\S]*\}/);
+    const parsed = m ? JSON.parse(m[0]) : null;
+    if (parsed && Array.isArray(parsed.items)) items = parsed.items;
+  } catch (e) {
+    console.error("train json parse failed", e, raw);
+  }
+
+  // Sanitize
+  const clean = items
+    .map((it) => ({
+      title: String(it.title ?? "").trim().slice(0, 120),
+      keywords: Array.isArray(it.keywords)
+        ? it.keywords.map((k) => String(k).trim().toLowerCase()).filter(Boolean).slice(0, 8)
+        : [],
+      content: String(it.content ?? "").trim().slice(0, 2000),
+      priority: it.priority === "high" ? "high" : "medium",
+    }))
+    .filter((it) => it.title && it.content);
+
+  if (!clean.length) {
+    await sendMessage(
+      chatId,
+      "🤔 এই মেসেজ থেকে save করার মতো নির্দিষ্ট কোনো knowledge পেলাম না।\n\nআরও সরাসরি fact / নিয়ম / তথ্য লিখুন — অথবা ⬅️ Back to Main চাপুন।",
+      { reply_markup: adminMenuKeyboard() },
+    );
+    return;
+  }
+
+  const db = await getDb();
+  const rows = clean.map((it) => ({
+    title: it.title,
+    keyword: it.keywords[0] ?? it.title.toLowerCase(),
+    keywords: it.keywords,
+    content: it.content,
+    priority: it.priority,
+  }));
+  const { error } = await db.from("knowledge").insert(rows);
+
+  if (error) {
+    await sendMessage(chatId, `❌ Save করতে পারলাম না: ${error.message}`, { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+
+  const summary = clean
+    .map((it, i) => `${i + 1}. *${it.title}* [${it.priority}]\n   🔑 ${it.keywords.join(", ") || "—"}\n   📝 ${it.content.slice(0, 140)}`)
+    .join("\n\n");
+
+  await sendMessage(
+    chatId,
+    `✅ *${clean.length} টি knowledge save হলো* — পরবর্তী reply তে এগুলো ব্যবহার হবে।\n\n${summary}\n\nআরও শেখাতে চাইলে এখানেই continue করুন, অথবা ⬅️ Back to Main চাপুন।`,
+    { reply_markup: adminMenuKeyboard() },
+  );
 }
+
