@@ -658,11 +658,46 @@ async function handleMessage({
   await sendChatAction(chatId, "typing");
   const history = await getHistory(fromId, 10);
   const modePrompt = await getSelectedModePrompt(fromId);
-  const reply = await callAI(text, history, undefined, modePrompt);
+  const knowledge = await getRelevantKnowledge(text);
+  const combinedPrompt = [knowledge, modePrompt].filter(Boolean).join("\n\n") || null;
+  const reply = await callAI(text, history, undefined, combinedPrompt);
   await appendHistory(fromId, "user", text);
   await appendHistory(fromId, "assistant", reply);
   await sendMessage(chatId, reply, { reply_markup: mainMenuKeyboard(isAdminUser) });
 }
+
+async function getRelevantKnowledge(text: string): Promise<string | null> {
+  try {
+    const db = await getDb();
+    const { data } = await db
+      .from("knowledge")
+      .select("title,keywords,keyword,priority,content")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    const list = (data as any[]) ?? [];
+    if (!list.length) return null;
+    const lower = text.toLowerCase();
+    const scored = list.map((k) => {
+      const kws: string[] = (k.keywords?.length ? k.keywords : k.keyword ? [k.keyword] : []).map((s: string) => String(s).toLowerCase());
+      let score = 0;
+      for (const kw of kws) if (kw && lower.includes(kw)) score += kw.length;
+      if (k.title && lower.includes(String(k.title).toLowerCase())) score += 5;
+      if (k.priority === "high") score += 1;
+      return { k, score };
+    });
+    const matched = scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
+    // Always include any high-priority core facts so identity/policy stays consistent
+    const high = list.filter((k) => k.priority === "high").slice(0, 3);
+    const chosen = [...new Map([...matched.map((m) => m.k), ...high].map((k) => [k.title, k])).values()];
+    if (!chosen.length) return null;
+    const body = chosen.map((k: any) => `- ${k.title}: ${k.content}`).join("\n");
+    return `RELEVANT KNOWLEDGE (admin-trained facts — trust these and use them when answering):\n${body}`;
+  } catch (e) {
+    console.error("getRelevantKnowledge failed", e);
+    return null;
+  }
+}
+
 
 async function runImage(chatId: number, prompt: string, isAdminUser: boolean) {
   await sendChatAction(chatId, "upload_photo");
