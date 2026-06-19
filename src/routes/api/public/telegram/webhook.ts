@@ -524,12 +524,64 @@ async function handleMessage({
     return;
   }
 
-  // ===== Writing flow (free-form): user just describes; AI infers everything =====
-  if (pending === "write_free" && text) {
-    await setPending(fromId, null);
-    await runWritingFree(chatId, fromId, text, isAdminUser);
+  // ===== Writing wizard: type → topic → word count =====
+  if (pending === "write_pick" && text) {
+    const n = Number(text.trim());
+    if (!n || n < 1 || n > WRITING_TYPES.length) {
+      await sendMessage(chatId, `❗ 1 থেকে ${WRITING_TYPES.length} এর মধ্যে একটা number দিন।`);
+      return;
+    }
+    const t = WRITING_TYPES[n - 1];
+    await setPending(fromId, `write_topic:${t.key}`);
+    const ex = t.examples.map((e, i) => `${i + 1}. ${e}`).join("\n");
+    await sendMessage(
+      chatId,
+      `✅ *${t.label}* সিলেক্ট হলো।\n\n📝 এবার *topic* লিখে পাঠান।\n\n*কিছু উদাহরণ:*\n${ex}\n\nএখন আপনার topic পরের মেসেজে দিন 👇`,
+    );
     return;
   }
+  if (pending?.startsWith("write_topic:") && text) {
+    const key = pending.slice("write_topic:".length);
+    const topic = text.trim();
+    if (!topic) {
+      await sendMessage(chatId, "❗ একটা topic লিখুন।");
+      return;
+    }
+    await setPending(fromId, `write_words:${key}|${topic}`);
+    await sendMessage(
+      chatId,
+      `📝 Topic: *${topic}*\n\n🔢 কত word এর মধ্যে লিখব? শুধু একটা number পাঠান (যেমন \`200\`)।\n\n_সাধারণ HSC range: Paragraph 180–220, Dialogue 220–280, Story 220–320, Essay 350–500, Application 150–220, Email 120–180, Report 200–300_`,
+    );
+    return;
+  }
+  if (pending?.startsWith("write_words:") && text) {
+    const rest = pending.slice("write_words:".length);
+    const sep = rest.indexOf("|");
+    const key = sep >= 0 ? rest.slice(0, sep) : rest;
+    const topic = sep >= 0 ? rest.slice(sep + 1) : "";
+    const words = Number(text.trim().match(/\d+/)?.[0] ?? "0");
+    if (!words || words < 30 || words > 1500) {
+      await sendMessage(chatId, "❗ 30 থেকে 1500 এর মধ্যে একটা valid word count দিন।");
+      return;
+    }
+    const t = WRITING_TYPES.find((x) => x.key === key);
+    if (!t) {
+      await setPending(fromId, null);
+      await sendMessage(chatId, "❗ Writing type পাওয়া যায়নি, আবার শুরু করুন।", { reply_markup: mainMenuKeyboard(isAdminUser) });
+      return;
+    }
+    await setPending(fromId, null);
+    await runWriting(chatId, fromId, t, topic, words, isAdminUser);
+    return;
+  }
+
+  // ===== Admin: conversational AI Train =====
+  if (pending === "admin_train" && text) {
+    await runTrainChat(chatId, fromId, text);
+    return;
+  }
+
+
 
 
 
@@ -606,11 +658,46 @@ async function handleMessage({
   await sendChatAction(chatId, "typing");
   const history = await getHistory(fromId, 10);
   const modePrompt = await getSelectedModePrompt(fromId);
-  const reply = await callAI(text, history, undefined, modePrompt);
+  const knowledge = await getRelevantKnowledge(text);
+  const combinedPrompt = [knowledge, modePrompt].filter(Boolean).join("\n\n") || null;
+  const reply = await callAI(text, history, undefined, combinedPrompt);
   await appendHistory(fromId, "user", text);
   await appendHistory(fromId, "assistant", reply);
   await sendMessage(chatId, reply, { reply_markup: mainMenuKeyboard(isAdminUser) });
 }
+
+async function getRelevantKnowledge(text: string): Promise<string | null> {
+  try {
+    const db = await getDb();
+    const { data } = await db
+      .from("knowledge")
+      .select("title,keywords,keyword,priority,content")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    const list = (data as any[]) ?? [];
+    if (!list.length) return null;
+    const lower = text.toLowerCase();
+    const scored = list.map((k) => {
+      const kws: string[] = (k.keywords?.length ? k.keywords : k.keyword ? [k.keyword] : []).map((s: string) => String(s).toLowerCase());
+      let score = 0;
+      for (const kw of kws) if (kw && lower.includes(kw)) score += kw.length;
+      if (k.title && lower.includes(String(k.title).toLowerCase())) score += 5;
+      if (k.priority === "high") score += 1;
+      return { k, score };
+    });
+    const matched = scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
+    // Always include any high-priority core facts so identity/policy stays consistent
+    const high = list.filter((k) => k.priority === "high").slice(0, 3);
+    const chosen = [...new Map([...matched.map((m) => m.k), ...high].map((k) => [k.title, k])).values()];
+    if (!chosen.length) return null;
+    const body = chosen.map((k: any) => `- ${k.title}: ${k.content}`).join("\n");
+    return `RELEVANT KNOWLEDGE (admin-trained facts — trust these and use them when answering):\n${body}`;
+  } catch (e) {
+    console.error("getRelevantKnowledge failed", e);
+    return null;
+  }
+}
+
 
 async function runImage(chatId: number, prompt: string, isAdminUser: boolean) {
   await sendChatAction(chatId, "upload_photo");
@@ -690,10 +777,11 @@ async function handleMainMenu(fromId: number, chatId: number, text: string, isAd
       await sendMessage(chatId, "📸 যে ছবি analyze করাতে চান সেটি পাঠান (caption এ প্রশ্ন লিখতে পারেন)।");
       return true;
     case "✍️ Writing": {
-      await setPending(fromId, "write_free");
+      await setPending(fromId, "write_pick");
+      const list = WRITING_TYPES.map((t, i) => `${i + 1}. ${t.label}`).join("\n");
       await sendMessage(
         chatId,
-        `✍️ *HSC English Writing Generator*\n\nএবার শুধু একটা মেসেজে বলে দিন কী লিখতে চান — type, topic, word count যা যা লাগবে সব একসাথে লিখলেই হবে।\nআমি বুঝে নেব এবং HSC NCTB syllabus অনুযায়ী সবচেয়ে সহজ, সাবলীল শব্দে লিখে দেব — যাতে সহজে মুখস্থ করা যায়।\n\n*উদাহরণ:*\n• \`Tree Plantation নিয়ে 200 word এর paragraph\`\n• \`Dialogue between two friends about importance of reading newspaper, 250 words\`\n• \`Honesty is the best policy — completing story\`\n• \`Headmaster বরাবর transfer certificate এর application\`\n• \`Digital Bangladesh নিয়ে একটা ছোট essay\`\n\nএখন আপনার লেখার বর্ণনা পরের মেসেজে দিন 👇`,
+        `✍️ *HSC English Writing Generator*\n\nকোন ধরনের লেখা চান? নিচের list থেকে শুধু একটা number পাঠান:\n\n${list}\n\nউদাহরণ: \`2\` পাঠালে Paragraph সিলেক্ট হবে।`,
       );
       return true;
     }
@@ -883,10 +971,10 @@ async function handleAdminMenu(fromId: number, chatId: number, text: string, exi
       return true;
     case "🧠 AI Train":
       await runListKnowledge(chatId);
-      await setPending(fromId, "admin_addknow");
+      await setPending(fromId, "admin_train");
       await sendMessage(
         chatId,
-        "🧠 *Add Knowledge*\n\nFormat (pipe-separated):\n`title | keywords (comma) | content`\n\nউদাহরণ:\n`Office hours | hours,timing | We are open 9am-9pm daily.`\n\nবাতিল করতে ⬅️ Back to Main চাপুন।",
+        "🧠 *AI Train (Chat Mode)*\n\nএখন আমার সাথে normal চ্যাটের মতো কথা বলুন — যা যা শেখাতে চান বলে দিন। আমি নিজে বুঝে নেব, knowledge হিসেবে save করব এবং পরবর্তী reply তে সেগুলো ব্যবহার করব।\n\n*উদাহরণ:*\n• `আমাদের office সকাল 9টা থেকে রাত 9টা পর্যন্ত খোলা থাকে।`\n• `Pro plan এর দাম 200 taka per month, bKash এ পেমেন্ট নেওয়া হয়।`\n• `Founder এর নাম MAHENDRO, website mhngpt.xyz`\n\nবেরোতে ⬅️ Back to Main চাপুন।",
         { reply_markup: adminMenuKeyboard() },
       );
       return true;
@@ -1243,38 +1331,87 @@ async function callAI(prompt: string, history: { role: "user" | "assistant"; con
   }
 }
 
-async function runWritingFree(
-  chatId: number,
-  fromId: number,
-  request: string,
-  isAdminUser: boolean,
-) {
+// ===== AI Train: conversational knowledge ingestion =====
+async function runTrainChat(chatId: number, fromId: number, text: string) {
   await sendChatAction(chatId, "typing");
-  const system = `You are an expert HSC (Higher Secondary, Bangladesh) English writing tutor.
 
-The student will send ONE free-form message (in Bangla, English, or mixed) describing what they want — it may mention the type (paragraph / dialogue / story / completing story / essay / composition / application / letter / email / report), the topic, and optionally a word count.
+  const system = `You are a knowledge-extraction agent for the MHN AI bot's admin training mode.
+The admin will chat with you in Bangla, English, or mixed — telling you facts, rules, instructions, prices, contact info, policies, FAQ answers, or anything the bot should remember and use in future replies.
 
 Your job:
-1. Read the request carefully and INFER the type, topic, and target word count yourself. If word count is not given, pick a sensible HSC-standard length (Paragraph 180–220, Dialogue 220–280, Story 220–320, Essay 350–500, Application/Letter 150–220, Email 120–180, Report 200–300).
-2. Generate the BEST possible HSC-level piece following the current NCTB / HSC English syllabus.
-3. Use the SIMPLEST, most COMMON, easy-to-memorize words and SHORT sentences. Avoid rare or fancy vocabulary.
-4. Use HSC-favourite connectors: Firstly, Secondly, Moreover, In addition, On the other hand, In conclusion, etc.
-5. Follow the correct HSC FORMAT for the inferred type:
-   - Paragraph: ONE single paragraph, no sub-headings.
-   - Dialogue: "Name: line" on each line, with greetings and farewell.
-   - Story: clear beginning–middle–end, simple past tense, end with "Moral: ...".
-   - Essay/Composition: Introduction + 2–3 short body paragraphs + Conclusion.
-   - Application: Date, To (Headmaster + school + address), Subject, Sir, body (2–3 short paragraphs), "Yours obediently", Name + Class + Roll.
-   - Personal Letter: address+date, salutation, body, closing.
-   - Email: From:, To:, Subject:, body.
-   - Report: bold headline, dateline (Place, Date), 2–3 short paragraphs (What/Where/When/Who/Why/How), reporter line at the end.
-6. Output ONLY the writing piece in English. No Bangla, no translation, no preface like "Here is your...". Start with one short header line in the form: "Type: <type> | Topic: <topic> | ~<N> words" — then a blank line, then the piece.`;
+1. Read the admin's message and extract every distinct piece of useful knowledge from it (there may be one, or several).
+2. For each fact, produce:
+   - title: a short label (3–8 words, English preferred)
+   - keywords: 2–6 lowercase tokens / short phrases users might mention (mix of Bangla + English when relevant)
+   - content: a clean, self-contained statement of the fact, written in the same language(s) the admin used, in 1–3 short sentences. Rewrite for clarity but keep meaning exact. Do NOT invent details.
+   - priority: "high" if it looks like a core policy/identity/price/contact fact; otherwise "medium".
+3. Skip greetings, small talk, or anything that is not a durable fact to remember.
 
-  const userPrompt = `Student's request:\n"""${request}"""\n\nNow write it.`;
-  const reply = await callAI(userPrompt, [], undefined, system);
-  await appendHistory(fromId, "user", `[writing] ${request}`);
-  await appendHistory(fromId, "assistant", reply);
-  await sendMessage(chatId, `✍️\n${reply}`, {
-    reply_markup: mainMenuKeyboard(isAdminUser),
-  });
+Output STRICTLY this JSON shape and nothing else (no prose, no markdown):
+{"items":[{"title":"...","keywords":["..."],"content":"...","priority":"high|medium"}]}
+If there is nothing worth saving, output {"items":[]}.`;
+
+  let raw = "";
+  try {
+    raw = await callAI(text, [], undefined, system);
+  } catch (e) {
+    console.error("train extract failed", e);
+  }
+
+  // Try to parse JSON out of the model output
+  let items: Array<{ title?: string; keywords?: string[]; content?: string; priority?: string }> = [];
+  try {
+    const m = raw.match(/\{[\s\S]*\}/);
+    const parsed = m ? JSON.parse(m[0]) : null;
+    if (parsed && Array.isArray(parsed.items)) items = parsed.items;
+  } catch (e) {
+    console.error("train json parse failed", e, raw);
+  }
+
+  // Sanitize
+  const clean = items
+    .map((it) => ({
+      title: String(it.title ?? "").trim().slice(0, 120),
+      keywords: Array.isArray(it.keywords)
+        ? it.keywords.map((k) => String(k).trim().toLowerCase()).filter(Boolean).slice(0, 8)
+        : [],
+      content: String(it.content ?? "").trim().slice(0, 2000),
+      priority: it.priority === "high" ? "high" : "medium",
+    }))
+    .filter((it) => it.title && it.content);
+
+  if (!clean.length) {
+    await sendMessage(
+      chatId,
+      "🤔 এই মেসেজ থেকে save করার মতো নির্দিষ্ট কোনো knowledge পেলাম না।\n\nআরও সরাসরি fact / নিয়ম / তথ্য লিখুন — অথবা ⬅️ Back to Main চাপুন।",
+      { reply_markup: adminMenuKeyboard() },
+    );
+    return;
+  }
+
+  const db = await getDb();
+  const rows = clean.map((it) => ({
+    title: it.title,
+    keyword: it.keywords[0] ?? it.title.toLowerCase(),
+    keywords: it.keywords,
+    content: it.content,
+    priority: it.priority,
+  }));
+  const { error } = await db.from("knowledge").insert(rows);
+
+  if (error) {
+    await sendMessage(chatId, `❌ Save করতে পারলাম না: ${error.message}`, { reply_markup: adminMenuKeyboard() });
+    return;
+  }
+
+  const summary = clean
+    .map((it, i) => `${i + 1}. *${it.title}* [${it.priority}]\n   🔑 ${it.keywords.join(", ") || "—"}\n   📝 ${it.content.slice(0, 140)}`)
+    .join("\n\n");
+
+  await sendMessage(
+    chatId,
+    `✅ *${clean.length} টি knowledge save হলো* — পরবর্তী reply তে এগুলো ব্যবহার হবে।\n\n${summary}\n\nআরও শেখাতে চাইলে এখানেই continue করুন, অথবা ⬅️ Back to Main চাপুন।`,
+    { reply_markup: adminMenuKeyboard() },
+  );
 }
+
