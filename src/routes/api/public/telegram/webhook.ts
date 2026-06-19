@@ -524,12 +524,64 @@ async function handleMessage({
     return;
   }
 
-  // ===== Writing flow (free-form): user just describes; AI infers everything =====
-  if (pending === "write_free" && text) {
-    await setPending(fromId, null);
-    await runWritingFree(chatId, fromId, text, isAdminUser);
+  // ===== Writing wizard: type → topic → word count =====
+  if (pending === "write_pick" && text) {
+    const n = Number(text.trim());
+    if (!n || n < 1 || n > WRITING_TYPES.length) {
+      await sendMessage(chatId, `❗ 1 থেকে ${WRITING_TYPES.length} এর মধ্যে একটা number দিন।`);
+      return;
+    }
+    const t = WRITING_TYPES[n - 1];
+    await setPending(fromId, `write_topic:${t.key}`);
+    const ex = t.examples.map((e, i) => `${i + 1}. ${e}`).join("\n");
+    await sendMessage(
+      chatId,
+      `✅ *${t.label}* সিলেক্ট হলো।\n\n📝 এবার *topic* লিখে পাঠান।\n\n*কিছু উদাহরণ:*\n${ex}\n\nএখন আপনার topic পরের মেসেজে দিন 👇`,
+    );
     return;
   }
+  if (pending?.startsWith("write_topic:") && text) {
+    const key = pending.slice("write_topic:".length);
+    const topic = text.trim();
+    if (!topic) {
+      await sendMessage(chatId, "❗ একটা topic লিখুন।");
+      return;
+    }
+    await setPending(fromId, `write_words:${key}|${topic}`);
+    await sendMessage(
+      chatId,
+      `📝 Topic: *${topic}*\n\n🔢 কত word এর মধ্যে লিখব? শুধু একটা number পাঠান (যেমন \`200\`)।\n\n_সাধারণ HSC range: Paragraph 180–220, Dialogue 220–280, Story 220–320, Essay 350–500, Application 150–220, Email 120–180, Report 200–300_`,
+    );
+    return;
+  }
+  if (pending?.startsWith("write_words:") && text) {
+    const rest = pending.slice("write_words:".length);
+    const sep = rest.indexOf("|");
+    const key = sep >= 0 ? rest.slice(0, sep) : rest;
+    const topic = sep >= 0 ? rest.slice(sep + 1) : "";
+    const words = Number(text.trim().match(/\d+/)?.[0] ?? "0");
+    if (!words || words < 30 || words > 1500) {
+      await sendMessage(chatId, "❗ 30 থেকে 1500 এর মধ্যে একটা valid word count দিন।");
+      return;
+    }
+    const t = WRITING_TYPES.find((x) => x.key === key);
+    if (!t) {
+      await setPending(fromId, null);
+      await sendMessage(chatId, "❗ Writing type পাওয়া যায়নি, আবার শুরু করুন।", { reply_markup: mainMenuKeyboard(isAdminUser) });
+      return;
+    }
+    await setPending(fromId, null);
+    await runWriting(chatId, fromId, t, topic, words, isAdminUser);
+    return;
+  }
+
+  // ===== Admin: conversational AI Train =====
+  if (pending === "admin_train" && text) {
+    await runTrainChat(chatId, fromId, text);
+    return;
+  }
+
+
 
 
 
