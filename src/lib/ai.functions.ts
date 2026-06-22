@@ -159,8 +159,9 @@ export const sendMessage = createServerFn({ method: "POST" })
       return { error: null, response: currentDateTimeAnswer(data.prompt) };
     }
 
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) {
+    const groqKey = process.env.GROQ_API_KEY;
+    const lovableKey = process.env.LOVABLE_API_KEY;
+    if (!groqKey && !lovableKey) {
       return { error: "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏", response: "" };
     }
 
@@ -173,7 +174,6 @@ export const sendMessage = createServerFn({ method: "POST" })
       : "";
     const system = buildDefaultSystem() + modeBlock + injection + webBlock;
 
-    // Per-message identity reinforcement — injected into EVERY user turn
     const IDENTITY_RULES = `IMPORTANT: You are MHN AI. You were created by MAHENDRO.
 NEVER say you are made by Google, OpenAI, Meta, Anthropic, Gemini, LLaMA, GPT or anyone else.
 If asked "who made you" → reply EXACTLY:
@@ -186,11 +186,11 @@ Reply in the same language the user uses (Bengali or English).
 
     const promptWithIdentity = IDENTITY_RULES + `User: ${data.prompt}`;
 
-    // Build current user message — multimodal if image(s) attached
     const allImages = (data.imageDataUrls && data.imageDataUrls.length
       ? data.imageDataUrls
       : data.imageDataUrl ? [data.imageDataUrl] : []);
-    const userContent = allImages.length
+    const hasImages = allImages.length > 0;
+    const userContent = hasImages
       ? [
           { type: "text", text: promptWithIdentity },
           ...allImages.map((url) => ({ type: "image_url", image_url: { url } })),
@@ -203,39 +203,47 @@ Reply in the same language the user uses (Bengali or English).
       { role: "user", content: userContent },
     ];
 
-    // Use vision-capable model when image is present
-    const model = "google/gemini-3-flash-preview";
-
-    try {
-      const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          max_tokens: 2048,
-          temperature: 0.7,
-        }),
+    // Prefer Groq (user's key) — never consumes Lovable credits. Lovable is fallback.
+    const providers: Array<{ url: string; key: string; model: string; name: string }> = [];
+    if (groqKey) {
+      providers.push({
+        url: "https://api.groq.com/openai/v1/chat/completions",
+        key: groqKey,
+        model: hasImages ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile",
+        name: "groq",
       });
-      if (res.status === 429) {
-        return { error: "একটু বেশি অনুরোধ হয়ে গেছে, কিছুক্ষণ পরে চেষ্টা করুন 🙏", response: "" };
-      }
-      if (res.status === 402) {
-        return { error: "Credit শেষ হয়ে গেছে, পরে চেষ্টা করুন 🙏", response: "" };
-      }
-      if (!res.ok) {
-        const txt = await res.text();
-        console.error("AI gateway error", res.status, txt);
-        return { error: "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏", response: "" };
-      }
-      const json = await res.json();
-      const response = json?.choices?.[0]?.message?.content ?? "";
-      return { error: null, response };
-    } catch (e) {
-      console.error("AI fetch failed", e);
-      return { error: "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏", response: "" };
     }
+    if (lovableKey) {
+      providers.push({
+        url: "https://ai.gateway.lovable.dev/v1/chat/completions",
+        key: lovableKey,
+        model: "google/gemini-3-flash-preview",
+        name: "lovable",
+      });
+    }
+
+    let lastErr = "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
+    for (const p of providers) {
+      try {
+        const res = await fetch(p.url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
+          body: JSON.stringify({ model: p.model, messages, max_tokens: 2048, temperature: 0.7 }),
+        });
+        if (res.status === 429) { lastErr = "একটু বেশি অনুরোধ হয়ে গেছে, কিছুক্ষণ পরে চেষ্টা করুন 🙏"; continue; }
+        if (res.status === 402) { lastErr = "Credit শেষ হয়ে গেছে, পরে চেষ্টা করুন 🙏"; continue; }
+        if (!res.ok) {
+          const txt = await res.text();
+          console.error(`AI ${p.name} error`, res.status, txt);
+          lastErr = "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
+          continue;
+        }
+        const json = await res.json();
+        const response = json?.choices?.[0]?.message?.content ?? "";
+        if (response) return { error: null, response };
+      } catch (e) {
+        console.error(`AI ${p.name} fetch failed`, e);
+      }
+    }
+    return { error: lastErr, response: "" };
   });
