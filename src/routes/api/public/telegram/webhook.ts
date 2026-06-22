@@ -165,33 +165,21 @@ function detectIntent(text: string): { kind: "image" | "voice" | "music" | "chat
   return { kind: "chat", prompt: t };
 }
 
-// ===== Image =====
+// ===== Image (Pollinations.ai — free, no key, no credits) =====
 async function generateImageBuffer(prompt: string): Promise<{ buf: Uint8Array | null; error?: string }> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) return { buf: null, error: "Image service unavailable" };
-
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model: "google/gemini-3.1-flash-image-preview",
-      messages: [{ role: "user", content: prompt }],
-      modalities: ["image", "text"],
-    }),
-  });
-  if (!res.ok) {
-    const txt = await res.text().catch(() => "");
-    console.error("image gen failed", res.status, txt);
-    if (res.status === 429) return { buf: null, error: "একটু বেশি অনুরোধ হয়ে গেছে, একটু পরে চেষ্টা করুন 🙏" };
-    if (res.status === 402) return { buf: null, error: "AI ক্রেডিট ফুরিয়ে গেছে। Admin কে জানানো হয়েছে 🙏" };
+  try {
+    const seed = Math.floor(Math.random() * 1_000_000);
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux`;
+    const res = await fetch(url, { headers: { "User-Agent": "MHN-GPT/1.0" } });
+    if (!res.ok) {
+      console.error("pollinations failed", res.status);
+      return { buf: null, error: "ছবি বানাতে পারলাম না, একটু পরে চেষ্টা করুন 🙏" };
+    }
+    return { buf: Uint8Array.from(Buffer.from(await res.arrayBuffer())) };
+  } catch (e) {
+    console.error("image gen error", e);
     return { buf: null, error: "ছবি বানাতে পারলাম না 🙏" };
   }
-  const j: any = await res.json();
-  const images = j?.choices?.[0]?.message?.images;
-  const dataUrl: string | undefined = images?.[0]?.image_url?.url;
-  if (!dataUrl) return { buf: null, error: "ছবি পাওয়া যায়নি 🙏" };
-  const base64 = dataUrl.split(",")[1] ?? dataUrl;
-  return { buf: Uint8Array.from(Buffer.from(base64, "base64")) };
 }
 
 // ===== TTS =====
