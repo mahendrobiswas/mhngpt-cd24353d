@@ -1281,8 +1281,9 @@ async function handleAdminCommand(chatId: number, text: string): Promise<boolean
 
 // ===== AI call =====
 async function callAI(prompt: string, history: { role: "user" | "assistant"; content: string }[], imageDataUrls?: string[], modePrompt?: string | null): Promise<string> {
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) return "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
+  const groqKey = process.env.GROQ_API_KEY;
+  const lovableKey = process.env.LOVABLE_API_KEY;
+  if (!groqKey && !lovableKey) return "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
 
   const baseSystem = `You are MHN AI (MHN GPT), a friendly assistant built by MAHENDRO.
 - Reply in the user's language (Bengali or English).
@@ -1294,41 +1295,65 @@ async function callAI(prompt: string, history: { role: "user" | "assistant"; con
     ? `${baseSystem}\n\nMODE STYLE INSTRUCTIONS:\n${modePrompt.trim()}`
     : baseSystem;
 
-  const userContent = imageDataUrls?.length
+  const hasImages = !!imageDataUrls?.length;
+  const userContent = hasImages
     ? [
         { type: "text", text: prompt },
-        ...imageDataUrls.map((url) => ({ type: "image_url", image_url: { url } })),
+        ...imageDataUrls!.map((url) => ({ type: "image_url", image_url: { url } })),
       ]
     : prompt;
 
-  try {
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          { role: "system", content: system },
-          ...history,
-          { role: "user", content: userContent },
-        ],
-        max_tokens: 2048,
-        temperature: 0.7,
-      }),
+  const messages = [
+    { role: "system", content: system },
+    ...history,
+    { role: "user", content: userContent },
+  ];
+
+  const providers: Array<{ url: string; key: string; model: string; name: string }> = [];
+  if (groqKey) {
+    providers.push({
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      key: groqKey,
+      model: hasImages ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile",
+      name: "groq",
     });
-    if (res.status === 429) return "একটু বেশি অনুরোধ হয়ে গেছে, কিছুক্ষণ পরে চেষ্টা করুন 🙏";
-    if (res.status === 402) {
-      // notify admin once-ish about credit exhaustion
-      try { await notifyAdmin("⚠️ AI credit exhausted (402). Please top up Lovable AI balance."); } catch {}
-      return "⚠️ AI ক্রেডিট ফুরিয়ে গেছে। Admin কে জানানো হয়েছে — কিছুক্ষণের মধ্যে ঠিক হয়ে যাবে 🙏";
-    }
-    if (!res.ok) return "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
-    const j: any = await res.json();
-    return j?.choices?.[0]?.message?.content ?? "উত্তর পাইনি 🙏";
-  } catch (e) {
-    console.error("callAI error", e);
-    return "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
   }
+  if (lovableKey) {
+    providers.push({
+      url: "https://ai.gateway.lovable.dev/v1/chat/completions",
+      key: lovableKey,
+      model: "google/gemini-3-flash-preview",
+      name: "lovable",
+    });
+  }
+
+  let lastErr = "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
+  for (const p of providers) {
+    try {
+      const res = await fetch(p.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
+        body: JSON.stringify({ model: p.model, messages, max_tokens: 2048, temperature: 0.7 }),
+      });
+      if (res.status === 429) { lastErr = "একটু বেশি অনুরোধ হয়ে গেছে, কিছুক্ষণ পরে চেষ্টা করুন 🙏"; continue; }
+      if (res.status === 402) {
+        try { await notifyAdmin(`⚠️ ${p.name} credit/quota exhausted (402).`); } catch {}
+        lastErr = "⚠️ AI ক্রেডিট ফুরিয়ে গেছে। Admin কে জানানো হয়েছে 🙏";
+        continue;
+      }
+      if (!res.ok) {
+        console.error(`callAI ${p.name} error`, res.status, await res.text().catch(() => ""));
+        lastErr = "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏";
+        continue;
+      }
+      const j: any = await res.json();
+      const out = j?.choices?.[0]?.message?.content;
+      if (out) return out;
+    } catch (e) {
+      console.error(`callAI ${p.name} fetch failed`, e);
+    }
+  }
+  return lastErr;
 }
 
 // ===== AI Train: conversational knowledge ingestion =====
