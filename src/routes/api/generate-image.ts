@@ -5,13 +5,13 @@ const InputSchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
 });
 
+// Free image generation via Pollinations.ai — no API key, no credits.
+// Returns a single SSE `image_generation.completed` event so existing
+// streaming clients keep working without changes.
 export const Route = createFileRoute("/api/generate-image")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const key = process.env.LOVABLE_API_KEY;
-        if (!key) return new Response("Image service unavailable", { status: 500 });
-
         let prompt: string;
         try {
           prompt = InputSchema.parse(await request.json()).prompt;
@@ -19,28 +19,36 @@ export const Route = createFileRoute("/api/generate-image")({
           return new Response("Invalid prompt", { status: 400 });
         }
 
-        const upstream = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${key}`,
-          },
-          body: JSON.stringify({
-            model: "google/gemini-3.1-flash-image-preview",
-            messages: [{ role: "user", content: prompt }],
-            modalities: ["image", "text"],
-            stream: true,
-          }),
-        });
+        const seed = Math.floor(Math.random() * 1_000_000);
+        const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux`;
 
-        if (!upstream.ok || !upstream.body) {
-          return new Response(await upstream.text().catch(() => "Image generation failed"), {
+        const upstream = await fetch(url, { headers: { "User-Agent": "MHN-GPT/1.0" } });
+        if (!upstream.ok) {
+          return new Response("Image generation failed", {
             status: upstream.status,
             headers: { "Content-Type": "text/plain; charset=utf-8" },
           });
         }
 
-        return new Response(upstream.body, {
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        const b64 = buf.toString("base64");
+
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            const enc = new TextEncoder();
+            const payload = JSON.stringify({
+              type: "image_generation.completed",
+              created_at: Math.floor(Date.now() / 1000),
+              b64_json: b64,
+            });
+            controller.enqueue(
+              enc.encode(`event: image_generation.completed\ndata: ${payload}\n\n`),
+            );
+            controller.close();
+          },
+        });
+
+        return new Response(stream, {
           headers: {
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform",
