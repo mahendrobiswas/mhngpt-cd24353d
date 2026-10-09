@@ -23,6 +23,7 @@ import { Route as ApiGenerateMusicRouteImport } from './routes/api/generate-musi
 import { Route as ApiGenerateImageRouteImport } from './routes/api/generate-image'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
+import { Route as ApiPublicAiChatRouteImport } from './routes/api/public/ai-chat'
 import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lovable/email/transactional/send'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
@@ -100,6 +101,11 @@ const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
   path: '/lovable/email/suppression',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAiChatRoute = ApiPublicAiChatRouteImport.update({
+  id: '/api/public/ai-chat',
+  path: '/api/public/ai-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailTransactionalSendRoute =
   LovableEmailTransactionalSendRouteImport.update({
     id: '/lovable/email/transactional/send',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/auth/': typeof AuthIndexRoute
+  '/api/public/ai-chat': typeof ApiPublicAiChatRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -170,6 +177,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/auth': typeof AuthIndexRoute
+  '/api/public/ai-chat': typeof ApiPublicAiChatRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/auth/': typeof AuthIndexRoute
+  '/api/public/ai-chat': typeof ApiPublicAiChatRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -217,6 +226,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/email/unsubscribe'
     | '/auth/'
+    | '/api/public/ai-chat'
     | '/lovable/email/suppression'
     | '/api/public/telegram/webhook'
     | '/lovable/email/auth/preview'
@@ -238,6 +248,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/email/unsubscribe'
     | '/auth'
+    | '/api/public/ai-chat'
     | '/lovable/email/suppression'
     | '/api/public/telegram/webhook'
     | '/lovable/email/auth/preview'
@@ -260,6 +271,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/email/unsubscribe'
     | '/auth/'
+    | '/api/public/ai-chat'
     | '/lovable/email/suppression'
     | '/api/public/telegram/webhook'
     | '/lovable/email/auth/preview'
@@ -281,6 +293,7 @@ export interface RootRouteChildren {
   ApiGenerateMusicRoute: typeof ApiGenerateMusicRoute
   ApiGenerateSpeechRoute: typeof ApiGenerateSpeechRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
+  ApiPublicAiChatRoute: typeof ApiPublicAiChatRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -390,6 +403,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailSuppressionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/ai-chat': {
+      id: '/api/public/ai-chat'
+      path: '/api/public/ai-chat'
+      fullPath: '/api/public/ai-chat'
+      preLoaderRoute: typeof ApiPublicAiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/send': {
       id: '/lovable/email/transactional/send'
       path: '/lovable/email/transactional/send'
@@ -459,6 +479,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGenerateMusicRoute: ApiGenerateMusicRoute,
   ApiGenerateSpeechRoute: ApiGenerateSpeechRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
+  ApiPublicAiChatRoute: ApiPublicAiChatRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
