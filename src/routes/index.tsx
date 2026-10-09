@@ -7,13 +7,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "MHN AI API documentation — a secure AI assistant API for Telegram bots and external apps. POST /api/public/ai-chat with your secret key.",
+          "MHN AI API documentation — an AI assistant API for Telegram bots and external apps. POST /api/public/ai-chat with a message.",
       },
       { property: "og:title", content: "MHN AI API — Documentation" },
       {
         property: "og:description",
         content:
-          "Secure AI assistant API for Telegram bots and external apps — POST /api/public/ai-chat.",
+          "AI assistant API for Telegram bots and external apps — POST /api/public/ai-chat.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://mhngpt.lovable.app/" },
@@ -26,7 +26,6 @@ export const Route = createFileRoute("/")({
 const EndpointBlock = () => (
   <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
 {`POST /api/public/ai-chat
-Authorization: Bearer <CHAT_API_SECRET>
 Content-Type: application/json`}
   </pre>
 );
@@ -52,8 +51,6 @@ const ResponseBlock = () => (
 const ErrorsBlock = () => (
   <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
 {`400  { "success": false, "error": "Invalid request body" }
-401  { "success": false, "error": "Unauthorized" }
-500  { "success": false, "error": "API not configured" }
 502  { "success": false, "error": "<upstream error>" }`}
   </pre>
 );
@@ -62,7 +59,6 @@ const CurlBlock = () => (
   <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
 {`curl -X POST https://mhngpt.xyz/api/public/ai-chat \\
   -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer YOUR_SECRET_KEY" \\
   -d '{"message": "হ্যালো, কেমন আছো?"}'`}
   </pre>
 );
@@ -73,7 +69,7 @@ function ApiDocs() {
       <div className="mx-auto w-full max-w-3xl rounded-2xl border border-border bg-card p-8">
         <h1 className="text-3xl font-bold text-foreground">MHN AI API</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          A secure AI assistant API by MAHENDRO — built for Telegram bots and external apps.
+          An AI assistant API by MAHENDRO — built for Telegram bots and external apps.
           Multilingual (Bengali, English...), with date/time awareness and web search.
         </p>
 
@@ -89,15 +85,7 @@ https://mhngpt.lovable.app/api/public/ai-chat`}
           Authentication
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Send your secret key one of these ways:
-        </p>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
-{`1. Authorization: Bearer <CHAT_API_SECRET>   (recommended)
-2. x-api-key: <CHAT_API_SECRET>
-3. { "secret_key": "<CHAT_API_SECRET>" }     (in JSON body)`}
-        </pre>
-        <p className="mt-2 text-xs text-muted-foreground">
-          The key is stored securely in Project Settings → Secrets. Wrong or missing key → 401.
+          No authentication required — just POST your message.
         </p>
 
         <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
