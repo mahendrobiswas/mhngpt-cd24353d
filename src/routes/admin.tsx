@@ -22,7 +22,17 @@ import { ArrowLeft, Ban, BarChart3, Bell, Brain, Check, Diamond, Edit, Inbox, Me
 
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Admin — MHN GPT" }] }),
+  head: () => ({
+    meta: [
+      { title: "Admin Dashboard — MHN GPT" },
+      { name: "description", content: "Admin control center for MHN GPT: manage users, AI modes, training knowledge, PRO plans and site settings." },
+      { property: "og:title", content: "Admin Dashboard — MHN GPT" },
+      { property: "og:description", content: "Admin control center for MHN GPT: manage users, AI modes, training knowledge, PRO plans and site settings." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://mhngpt.lovable.app/admin" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: AdminPage,
 });
 

@@ -40,6 +40,7 @@ export function SuggestedPrompts({ userName, onPick }: SuggestedPromptsProps) {
       >
         <h1 className="font-display text-5xl font-bold tracking-tight md:text-6xl">
           <span className="text-neon-gradient">MHN GPT</span>
+          <span className="sr-only"> — Your Premium AI Chat Companion</span>
         </h1>
         <p className="mt-3 text-base text-muted-foreground">
           {userName ? `Hey ${userName}, what's on your mind?` : "What can I help you with today?"}
@@ -63,7 +64,7 @@ export function SuggestedPrompts({ userName, onPick }: SuggestedPromptsProps) {
                 <s.icon className="h-4 w-4" />
               </div>
               <div className="flex-1">
-                <h3 className="font-display text-sm font-semibold">{s.title}</h3>
+                <h2 className="font-display text-sm font-semibold">{s.title}</h2>
                 <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                   {s.prompt}
                 </p>

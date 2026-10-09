@@ -13,7 +13,12 @@ export const Route = createFileRoute("/auth/")({
   head: () => ({
     meta: [
       { title: "Sign in — MHN GPT" },
-      { name: "description", content: "Sign in to MHN GPT — your AI assistant powered by MAHENDRO AI." },
+      { name: "description", content: "Sign in or create your free MHN GPT account with Google or email to save chats and use every AI feature." },
+      { property: "og:title", content: "Sign in — MHN GPT" },
+      { property: "og:description", content: "Sign in or create your free MHN GPT account with Google or email to save chats and use every AI feature." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://mhngpt.lovable.app/auth" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AuthPage,

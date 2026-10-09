@@ -125,7 +125,7 @@ export function AppShell({ threadId }: AppShellProps) {
 
       <main className="relative flex h-full min-w-0 flex-1 flex-col">
         <header className="md:hidden flex items-center justify-between border-b border-border/40 px-4 py-3 glass-strong">
-          <button onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-muted-foreground hover:bg-white/5">
+          <button onClick={() => setMobileOpen(true)} aria-label="Open menu" className="rounded-lg p-2 text-muted-foreground hover:bg-white/5">
             <Menu className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-2">
