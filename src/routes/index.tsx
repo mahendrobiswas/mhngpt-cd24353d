@@ -85,15 +85,7 @@ https://mhngpt.lovable.app/api/public/ai-chat`}
           Authentication
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Send your secret key one of these ways:
-        </p>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
-{`1. Authorization: Bearer <CHAT_API_SECRET>   (recommended)
-2. x-api-key: <CHAT_API_SECRET>
-3. { "secret_key": "<CHAT_API_SECRET>" }     (in JSON body)`}
-        </pre>
-        <p className="mt-2 text-xs text-muted-foreground">
-          The key is stored securely in Project Settings → Secrets. Wrong or missing key → 401.
+          No authentication required — just POST your message.
         </p>
 
         <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
