@@ -38,14 +38,6 @@ export const Route = createFileRoute("/api/public/ai-chat")({
     handlers: {
       OPTIONS: async () => new Response(null, { status: 204, headers: CORS_HEADERS }),
       POST: async ({ request }) => {
-        const expected = process.env.CHAT_API_SECRET;
-        if (!expected) {
-          return Response.json(
-            { success: false, error: "API not configured" },
-            { status: 500, headers: CORS_HEADERS },
-          );
-        }
-
         let body: z.infer<typeof BodySchema>;
         try {
           body = BodySchema.parse(await request.json());
