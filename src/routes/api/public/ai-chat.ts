@@ -48,14 +48,6 @@ export const Route = createFileRoute("/api/public/ai-chat")({
           );
         }
 
-        const provided = extractSecret(request, body.secret_key);
-        if (!provided || !timingSafeEqual(provided, expected)) {
-          return Response.json(
-            { success: false, error: "Unauthorized" },
-            { status: 401, headers: CORS_HEADERS },
-          );
-        }
-
         const { generateAiReply } = await import("@/lib/ai-core.server");
         const result = await generateAiReply({
           prompt: body.message,
