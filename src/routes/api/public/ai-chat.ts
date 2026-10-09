@@ -10,7 +10,6 @@ const BodySchema = z.object({
   message: z.string().min(1).max(8000),
   history: z.array(ChatMsgSchema).max(40).optional(),
   secret_key: z.string().max(256).optional(),
-  modeId: z.string().uuid().optional(),
 });
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -69,7 +68,6 @@ export const Route = createFileRoute("/api/public/ai-chat")({
         const result = await generateAiReply({
           prompt: body.message,
           history: body.history,
-          modeId: body.modeId,
         });
 
         if (result.error) {

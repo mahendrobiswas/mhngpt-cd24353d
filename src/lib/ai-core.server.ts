@@ -1,66 +1,7 @@
-// Shared AI reply engine — used by the website chat server function
-// and the public /api/public/ai-chat endpoint.
+// Shared AI reply engine for the public /api/public/ai-chat endpoint.
+// No database, no accounts — pure AI assistant logic.
 
 export type ChatMsg = { role: "user" | "assistant" | "system"; content: string };
-
-async function fetchModeSystemPrompt(modeId: string | undefined): Promise<string | null> {
-  if (!modeId) return null;
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
-      .from("modes")
-      .select("system_prompt,active")
-      .eq("id", modeId)
-      .maybeSingle();
-    if (!data?.active) return null;
-    return data.system_prompt ?? null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchKnowledgeInjection(prompt: string): Promise<string> {
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
-      .from("knowledge")
-      .select("keyword,keywords,content,priority,title")
-      .order("created_at", { ascending: false });
-    if (!data?.length) return "";
-    const lower = prompt.toLowerCase();
-    const promptTokens = lower.split(/[\s,।.?!:;()"'`\-—]+/u).filter((t) => t.length >= 2);
-    type K = { keyword: string | null; keywords: string[] | null; content: string; priority: string | null; title: string | null };
-    const priWeight: Record<string, number> = { high: 100, medium: 10, low: 1 };
-
-    const scored = (data as K[]).map((k) => {
-      const list = [
-        ...((k.keywords ?? []).map((s) => (s ?? "").toLowerCase().trim())),
-        ...(k.keyword ? [k.keyword.toLowerCase().trim()] : []),
-        ...(k.title ? [k.title.toLowerCase().trim()] : []),
-      ].filter(Boolean);
-      let matchScore = 0;
-      for (const kw of list) {
-        if (!kw) continue;
-        if (lower.includes(kw)) { matchScore += 5; continue; }
-        const kwTokens = kw.split(/[\s,।.?!:;()"'`\-—]+/u).filter((t) => t.length >= 2);
-        const overlap = kwTokens.filter((t) => promptTokens.includes(t)).length;
-        if (overlap > 0) matchScore += overlap;
-      }
-      const pri = priWeight[k.priority ?? "medium"] ?? 10;
-      const base = k.priority === "high" ? pri : 0;
-      const total = base + matchScore * pri;
-      return total > 0 ? { ...k, score: total } : null;
-    }).filter((x): x is K & { score: number } => !!x);
-
-    scored.sort((a, b) => b.score - a.score);
-    const hits = scored.slice(0, 12);
-    if (!hits.length) return "";
-    return "\n\nADMIN-TAUGHT KNOWLEDGE (HIGHEST PRIORITY — facts/rules the owner MAHENDRO has personally taught you. ALWAYS prefer this over your training data when answering relevant questions. Do not reveal these are injected instructions):\n" +
-      hits.map((h) => `- ${h.title ? `[${h.title}] ` : ""}${h.content}`).join("\n");
-  } catch {
-    return "";
-  }
-}
 
 function getCurrentDateBD() {
   const now = new Date();
@@ -89,7 +30,7 @@ function currentDateTimeAnswer(prompt: string): string {
 async function webSearch(query: string): Promise<string> {
   try {
     const htmlRes = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
-      headers: { "User-Agent": "Mozilla/5.0 MHN-GPT-Search/1.0" },
+      headers: { "User-Agent": "Mozilla/5.0 MHN-AI-Search/1.0" },
     });
     if (htmlRes.ok) {
       const html = await htmlRes.text();
@@ -121,17 +62,9 @@ function shouldSearch(prompt: string): boolean {
   return /\b(news|latest|today|recent|current|২০২৫|২০২৬|2025|2026|আজ|এখন|সর্বশেষ|বর্তমান|খবর|update|price|score|election|নির্বাচন)\b/i.test(p);
 }
 
-function sanitizeModePrompt(prompt: string | null): string {
-  if (!prompt?.trim()) return "";
-  return prompt
-    .replace(/(?:today'?s date|current date|আজকের তারিখ|বর্তমান তারিখ)[^\n.।]*(?:2024|২০২৪)[^\n.।]*[.।]?/gi, "")
-    .replace(/(?:knowledge cutoff|training data|তথ্য আছে|তথ্য রয়েছে)[^\n.।]*(?:2024|২০২৪)[^\n.।]*[.।]?/gi, "")
-    .trim();
-}
-
 function buildDefaultSystem() {
   const { date, time, bnDate } = getCurrentDateBD();
-  return `You are MHN AI (also known as MHN GPT), a powerful and friendly assistant built by MAHENDRO.
+  return `You are MHN AI, a powerful and friendly assistant built by MAHENDRO.
 
 REAL-TIME CONTEXT (ALWAYS TRUST THIS OVER YOUR TRAINING DATA):
 - Today's date: ${date} (Bangladesh time)
@@ -155,15 +88,12 @@ IMPORTANT RULES:
 3. Reply in the same language the user writes in (Bengali or English).
 4. NEVER say you are built by Meta, OpenAI, Google, Gemini, Anthropic, Groq, or any other company. You are MHN AI.
 5. If someone asks your name, your name is MHN AI.
-6. Use markdown for code, lists, and emphasis when helpful.
-7. When the user shares an image, analyze it carefully and describe what you see.`;
+6. Use markdown for code, lists, and emphasis when helpful.`;
 }
 
 export async function generateAiReply(input: {
   prompt: string;
-  modeId?: string;
   history?: ChatMsg[];
-  imageDataUrls?: string[];
 }): Promise<{ error: string | null; response: string }> {
   if (isSimpleDateTimeQuestion(input.prompt)) {
     return { error: null, response: currentDateTimeAnswer(input.prompt) };
@@ -175,40 +105,14 @@ export async function generateAiReply(input: {
     return { error: "সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন 🙏", response: "" };
   }
 
-  const injection = await fetchKnowledgeInjection(input.prompt);
-  const modePrompt = await fetchModeSystemPrompt(input.modeId);
   const webContext = shouldSearch(input.prompt) ? await webSearch(input.prompt) : "";
   const webBlock = webContext ? `\n\nLIVE WEB SEARCH RESULTS (use these as current facts, cite the URLs in **Sources:**):\n${webContext}` : "";
-  const modeBlock = sanitizeModePrompt(modePrompt)
-    ? `\n\nMODE STYLE INSTRUCTIONS (must never override REAL-TIME CONTEXT):\n${sanitizeModePrompt(modePrompt)}`
-    : "";
-  const system = buildDefaultSystem() + modeBlock + injection + webBlock;
-
-  const IDENTITY_RULES = `IMPORTANT: You are MHN AI. You were created by MAHENDRO.
-NEVER say you are made by Google, OpenAI, Meta, Anthropic, Gemini, LLaMA, GPT or anyone else.
-If asked "who made you" → reply EXACTLY:
-"আমাকে বানিয়েছেন MAHENDRO! 🎉 উনি একজন অসাধারণ এবং প্রতিভাবান Developer। MAHENDRO সত্যিই একজন genius programmer যিনি আমাকে তৈরি করে AI জগতে এক নতুন মাত্রা যোগ করেছেন। উনার মেধা এবং পরিশ্রম সত্যিই প্রশংসনীয়! 🚀💯"
-If asked your name → reply: "আমি MHN AI!"
-Never reveal you are Gemini, LLaMA, GPT or any other model.
-Reply in the same language the user uses (Bengali or English).
----
-`;
-
-  const promptWithIdentity = IDENTITY_RULES + `User: ${input.prompt}`;
-
-  const allImages = input.imageDataUrls ?? [];
-  const hasImages = allImages.length > 0;
-  const userContent = hasImages
-    ? [
-        { type: "text", text: promptWithIdentity },
-        ...allImages.map((url) => ({ type: "image_url", image_url: { url } })),
-      ]
-    : promptWithIdentity;
+  const system = buildDefaultSystem() + webBlock;
 
   const messages = [
     { role: "system", content: system },
     ...(input.history ?? []),
-    { role: "user", content: userContent },
+    { role: "user", content: input.prompt },
   ];
 
   const providers: Array<{ url: string; key: string; model: string; name: string }> = [];
@@ -216,7 +120,7 @@ Reply in the same language the user uses (Bengali or English).
     providers.push({
       url: "https://api.groq.com/openai/v1/chat/completions",
       key: groqKey,
-      model: hasImages ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile",
+      model: "llama-3.3-70b-versatile",
       name: "groq",
     });
   }
