@@ -13,7 +13,6 @@ export const Route = createFileRoute("/$threadId")({
       { property: "og:title", content: "Chat — MHN GPT" },
       { property: "og:description", content: "Continue your conversation with MHN GPT — ask questions, generate images, write and learn with AI." },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://mhngpt.lovable.app/chat" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
