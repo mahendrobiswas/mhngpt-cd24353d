@@ -35,6 +35,7 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: import("@tanstack/react-router").ErrorComponentProps) {
+  const err = error as Error;
   console.error(error);
   const router = useRouter();
   const [recovering, setRecovering] = useState(true);
@@ -48,7 +49,7 @@ function ErrorComponent({ error, reset }: import("@tanstack/react-router").Error
       window.location.replace("/");
       return;
     }
-    const key = `__mhn_recovered__:${error.name}:${error.message}`;
+    const key = `__mhn_recovered__:${err.name}:${err.message}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
 
@@ -56,7 +57,7 @@ function ErrorComponent({ error, reset }: import("@tanstack/react-router").Error
       await router.invalidate().catch(() => undefined);
       reset();
       setRecovering(false);
-      if (/chunk|module|import|loading|failed/i.test(`${error.name} ${error.message}`)) {
+      if (/chunk|module|import|loading|failed/i.test(`${err.name} ${err.message}`)) {
         window.location.reload();
       }
     }, 350);
