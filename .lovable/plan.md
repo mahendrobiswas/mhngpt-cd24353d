@@ -1,52 +1,42 @@
-# Telegram Bot Integration Plan
+# Public AI Chat API Endpoint
 
-আমি আপনার MHN GPT কে একটা Telegram bot হিসেবেও চালু করব। নিচে কী হবে এবং কীভাবে হবে তা ব্যাখ্যা করছি।
+## Status: Already implemented and tested
 
-## ইউজার ফ্লো
+This feature was built in the previous step. This plan documents what exists and what remains (publishing).
 
-1. **নতুন ইউজার `/start` চাপলে** → bot তাকে "Share your contact" বাটন দেখাবে (Telegram-এর built-in contact share)।
-2. ইউজার contact share করলে → তার **phone number, Telegram ID, নাম** ডাটাবেসে সেভ হবে এবং সে verified হয়ে যাবে।
-3. এরপর সে স্বাভাবিক চ্যাট করতে পারবে — টেক্সট, ছবি জেনারেট, ভয়েস, মিউজিক ইত্যাদি (যা website-এ আছে)।
-4. প্রতিটা নতুন verified user-এর তথ্য (নাম + ফোন + Telegram ID) **admin chat ID `8793212326`**-এ একটা নোটিফিকেশন আকারে পাঠানো হবে।
-5. Admin চাইলে `/users`, `/broadcast <message>`, `/ban <id>`, `/stats` ইত্যাদি কমান্ড দিয়ে কন্ট্রোল করতে পারবে।
+## What exists
 
-## ফিচার ম্যাপিং (website → bot)
+1. **Endpoint**: `POST /api/public/ai-chat` (`src/routes/api/public/ai-chat.ts`)
+   - Accepts JSON body: `message` (required), `history` (optional, max 40 messages), `secret_key` (optional), `modeId` (optional)
+   - Auth: `CHAT_API_SECRET` checked from `Authorization: Bearer <key>` header, `X-API-Key` header, or body `secret_key` — timing-safe comparison, 401 on mismatch
+   - CORS enabled (`OPTIONS` handler + headers) so any bot/server can call it
+   - Returns `{ "success": true, "reply": "..." }` or `{ "success": false, "error": "..." }`
 
-| Website | Telegram bot |
-|---|---|
-| টেক্সট চ্যাট (Gemini) | সাধারণ মেসেজ পাঠালে রিপ্লাই |
-| ছবি জেনারেট | `/image <prompt>` বা "ছবি আঁকো ..." |
-| ভয়েস (TTS) | `/voice <text>` |
-| মিউজিক | `/music <prompt>` (paid plan error হলে friendly মেসেজ) |
-| ছবি পাঠালে edit/analyze | photo + caption |
+2. **Shared AI engine**: `src/lib/ai-core.server.ts`
+   - Full project AI logic extracted from `src/lib/ai.functions.ts` (which now delegates to it)
+   - Uses Groq API key (no Lovable credits), Lovable as fallback
+   - Includes admin-trained knowledge injection, modes system prompts, web search, identity rules, Bengali date/time handling
 
-## টেকনিক্যাল সেটআপ
+3. **Secret**: `CHAT_API_SECRET` generated and stored (48-char random)
 
-1. **Database migration** — নতুন টেবিল:
-   - `telegram_users` (telegram_id PK, phone, first_name, last_name, username, is_verified, is_banned, created_at)
-   - `telegram_messages` (update_id PK, telegram_id, text, raw_update, created_at) — idempotency
-2. **Bot token storage** — `TELEGRAM_BOT_TOKEN` ও `TELEGRAM_ADMIN_CHAT_ID` সিক্রেট হিসেবে যোগ করা হবে (আপনি token শেয়ার করেছেন, আমি সরাসরি secret-এ সেট করে দেবো; admin id কোডে env দিয়ে রাখব)।
-3. **Webhook endpoint** — `src/routes/api/public/telegram/webhook.ts`:
-   - `X-Telegram-Bot-Api-Secret-Token` verify
-   - `/start`, contact handler, `/image`, `/voice`, `/music`, plain text → existing `ai.functions`, `generate-image`, `generate-speech`, `generate-music` reuse
-   - admin commands gate by `telegram_id === ADMIN_CHAT_ID`
-4. **Helper** — `src/lib/telegram.server.ts`: `sendMessage`, `sendPhoto`, `sendAudio`, `sendChatAction`, `notifyAdmin`, `downloadFile`.
-5. **Webhook registration** — deploy হওয়ার পর আমি sandbox থেকে `setWebhook` কল করব stable URL `https://project--a1218706-223f-44a4-8222-e3c59b919ea4-dev.lovable.app/api/public/telegram/webhook`-এ।
-6. **Admin panel (website)** — existing `/admin` route-এ একটা নতুন "Telegram Users" ট্যাব যোগ করা হবে — list, ban/unban, broadcast।
+## Verified
 
-## সিকিউরিটি
+- TypeScript compiles clean
+- No key → 401; wrong key → 401 `{"success":false,"error":"Unauthorized"}`
+- Correct key → 200 `{"success":true,"reply":"আমি MHN AI!"}`
 
-- Bot token শুধু server-side এ থাকবে (secret), কোথাও frontend-এ আসবে না।
-- Webhook signature verify (Telegram-এর secret_token derive করা bot token থেকে)।
-- শুধু verified (contact shared) user-রা AI ফিচার ইউজ করতে পারবে।
-- `pro_requests` / free-limit logic Telegram side-এ reuse করা হবে (per telegram_id)।
+## Remaining step
 
-## আপনার থেকে কী লাগবে
+- Publish the site so the endpoint is live on `https://mhngpt.xyz/api/public/ai-chat`
 
-- Bot token দিয়েছেন ✅
-- Admin chat ID দিয়েছেন ✅
-- শুধু **confirm করলেই** আমি secret-এ টোকেন সেট করে কাজ শুরু করব।
+## Usage for the Telegram bot
 
----
+```text
+POST https://mhngpt.xyz/api/public/ai-chat
+Authorization: Bearer <CHAT_API_SECRET>
+Content-Type: application/json
 
-**Approve করলে আমি শুরু করব।** কোনো অংশ বদলাতে চাইলে বলুন (যেমন: contact share বাধ্যতামূলক না করে optional রাখা, বা admin commands বাড়ানো)।
+{ "message": "user question", "history": [] }
+```
+
+Secret value: copy from Project Settings → Secrets → CHAT_API_SECRET.
