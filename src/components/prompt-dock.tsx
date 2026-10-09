@@ -136,6 +136,7 @@ export function PromptDock({
                   <img src={url} alt="" className="h-20 w-20 rounded-xl object-cover border border-border/60" />
                   <button
                     onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}
+                    aria-label="Remove image"
                     className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -167,6 +168,7 @@ export function PromptDock({
               onClick={() => fileRef.current?.click()}
               className="flex h-10 w-10 items-center justify-center rounded-2xl text-muted-foreground transition hover:bg-white/5 hover:text-foreground"
               title="Attach image"
+              aria-label="Attach image"
             >
               <Paperclip className="h-4.5 w-4.5" />
             </button>
@@ -188,6 +190,7 @@ export function PromptDock({
                     : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
                 }`}
                 title={listening ? "Stop" : "Voice input"}
+                aria-label={listening ? "Stop voice input" : "Voice input"}
               >
                 <Mic className="h-4.5 w-4.5" />
               </button>
@@ -197,7 +200,7 @@ export function PromptDock({
                 whileTap={{ scale: 0.94 }}
                 onClick={onStop}
                 className="flex h-10 w-10 items-center justify-center rounded-2xl bg-destructive text-destructive-foreground transition"
-                title="Stop"
+                title="Stop" aria-label="Stop generating"
               >
                 <Square className="h-4 w-4 fill-current" />
               </motion.button>
@@ -207,7 +210,7 @@ export function PromptDock({
                 whileTap={{ scale: 0.94 }}
                 onClick={submit}
                 className="flex h-10 w-10 items-center justify-center rounded-2xl bg-neon-gradient text-primary-foreground transition"
-                title="Send"
+                title="Send" aria-label="Send message"
               >
                 <ArrowUp className="h-4.5 w-4.5" />
               </motion.button>

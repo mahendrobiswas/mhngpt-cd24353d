@@ -76,7 +76,7 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
                 <div key={i} className="relative group/img">
                   <img
                     src={url}
-                    alt="attachment"
+                    alt="User uploaded image"
                     className="max-h-72 rounded-2xl border border-border/60 object-cover shadow-soft"
                   />
                   <button
@@ -122,7 +122,7 @@ export function MessageBubble({ message, userName }: MessageBubbleProps) {
           <div className="relative inline-block group/img">
             <img
               src={message.imageUrl}
-              alt="generated"
+              alt="AI generated image"
               className={`max-w-full md:max-w-md rounded-2xl border border-border/60 shadow-soft transition-[filter] duration-500 ${message.imageFinal === false ? "blur-2xl" : "blur-0"}`}
             />
             {message.imageFinal !== false && (

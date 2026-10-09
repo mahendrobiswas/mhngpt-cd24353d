@@ -123,6 +123,7 @@ export function Sidebar({
                   </Link>
                   <button
                     onClick={(e) => handleDelete(e, t.id)}
+                    aria-label="Delete chat"
                     className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground/60 opacity-100 md:opacity-0 transition hover:bg-destructive/20 hover:text-destructive group-hover:opacity-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -163,7 +164,7 @@ export function Sidebar({
                 <p className="truncate text-sm font-semibold">{displayName}</p>
                 <p className="truncate text-[11px] text-muted-foreground">{displayEmail}</p>
               </div>
-              <button onClick={onSignOut} className="rounded-lg p-1.5 text-muted-foreground hover:bg-white/5 hover:text-foreground" title="Sign out">
+              <button onClick={onSignOut} className="rounded-lg p-1.5 text-muted-foreground hover:bg-white/5 hover:text-foreground" title="Sign out" aria-label="Sign out">
                 <LogOut className="h-4 w-4" />
               </button>
             </div>

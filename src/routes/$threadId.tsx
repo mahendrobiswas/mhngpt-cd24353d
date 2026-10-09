@@ -6,7 +6,16 @@ const HOME_ALIASES = new Set(["index", "home", "favicon.ico", "robots.txt", "sit
 
 export const Route = createFileRoute("/$threadId")({
   ssr: false,
-  head: () => ({ meta: [{ title: "MHN GPT — Chat" }] }),
+  head: () => ({
+    meta: [
+      { title: "Chat — MHN GPT" },
+      { name: "description", content: "Continue your conversation with MHN GPT — ask questions, generate images, write and learn with AI." },
+      { property: "og:title", content: "Chat — MHN GPT" },
+      { property: "og:description", content: "Continue your conversation with MHN GPT — ask questions, generate images, write and learn with AI." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: ThreadPage,
 });
 

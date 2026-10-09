@@ -1,0 +1,7 @@
+# MHN GPT
+
+> A premium AI chat assistant by Team MHN, powered by MAHENDRO AI — chat, image generation and editing, voice, and study/writing help in Bengali and English.
+
+## Pages
+
+- [Home](/): Start chatting with MHN GPT.
