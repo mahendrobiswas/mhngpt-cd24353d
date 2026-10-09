@@ -1,27 +1,19 @@
-// Captures the original Error out-of-band so server.ts can recover the stack
-// when h3 has already swallowed the throw into a generic 500 Response.
+// Captures the last uncaught server error so server.ts can log it when h3
+// swallows an in-handler throw into a generic 500 response.
 
-let lastCapturedError: { error: unknown; at: number } | undefined;
-const TTL_MS = 5_000;
+let lastError: unknown;
 
-function record(error: unknown) {
-  lastCapturedError = { error, at: Date.now() };
-}
-
-if (typeof globalThis.addEventListener === "function") {
-  globalThis.addEventListener("error", (event) => record((event as ErrorEvent).error ?? event));
-  globalThis.addEventListener("unhandledrejection", (event) =>
-    record((event as PromiseRejectionEvent).reason),
-  );
+export function captureError(error: unknown) {
+  lastError = error;
 }
 
 export function consumeLastCapturedError(): unknown {
-  if (!lastCapturedError) return undefined;
-  if (Date.now() - lastCapturedError.at > TTL_MS) {
-    lastCapturedError = undefined;
-    return undefined;
-  }
-  const { error } = lastCapturedError;
-  lastCapturedError = undefined;
-  return error;
+  const e = lastError;
+  lastError = undefined;
+  return e;
+}
+
+if (typeof process !== "undefined" && typeof process.on === "function") {
+  process.on("unhandledRejection", (reason) => captureError(reason));
+  process.on("uncaughtException", (err) => captureError(err));
 }
