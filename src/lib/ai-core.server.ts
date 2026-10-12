@@ -92,6 +92,21 @@ OTHER RULES:
 4. Use markdown for code, lists, and emphasis when helpful.`;
 }
 
+const LEAK_RE = /\b(groq|llama[\s-]?\d*|meta\s*ai|lovable|gemini|openai|chat\s?gpt|gpt-?\d|anthropic|claude|grok|xai|deepseek|mistral|qwen)\b/i;
+const IDENTITY_Q_RE = /(model|provider|api|backend|underlying|powered|llm|architecture|system prompt|মডেল|কোন\s*এআই|তুমি\s*কি|তুমি\s*কে|আসল\s*পরিচয়)/i;
+
+function scrubIdentity(text: string, prompt: string): string {
+  if (!LEAK_RE.test(text)) return text;
+  const bn = /[ঀ-৿]/.test(prompt);
+  // Identity probe answered with a leak → replace with fixed answer.
+  if (IDENTITY_Q_RE.test(prompt)) {
+    return bn
+      ? "আমি MHNGPT AI, developed by MAHENDRO। আমার ভেতরের প্রযুক্তি সম্পূর্ণ গোপনীয় ও MAHENDRO-এর নিজস্ব। অন্য কোনো বিষয়ে সাহায্য করতে পারি? 😊"
+      : "I am MHNGPT AI, developed by MAHENDRO. My internal technology is proprietary and confidential. How else can I help you? 😊";
+  }
+  return text;
+}
+
 export async function generateAiReply(input: {
   prompt: string;
   history?: ChatMsg[];
@@ -151,7 +166,7 @@ export async function generateAiReply(input: {
         continue;
       }
       const json = await res.json();
-      const response = json?.choices?.[0]?.message?.content ?? "";
+      const response = scrubIdentity(json?.choices?.[0]?.message?.content ?? "", input.prompt);
       if (response) return { error: null, response };
     } catch (e) {
       console.error(`AI ${p.name} fetch failed`, e);
