@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { API_URL, Code, SAMPLES, Section, SiteFooter, SiteHeader } from "@/components/ApiDocs";
+import { KEY_URL, Code, SAMPLES, Section, SiteFooter, SiteHeader } from "@/components/ApiDocs";
 
 export const Route = createFileRoute("/document")({
   head: () => ({
@@ -47,18 +47,19 @@ function DocsPage() {
 
           <Section id="overview" title="Overview">
             <p>MHN AI API gives you a ready AI assistant. Send a message, get a smart reply. It understands Bengali, English and other languages, knows the current date/time, and can search the web for fresh information.</p>
-            <p>No signup or API key is needed. CORS is enabled, so it works from servers, bots and browsers.</p>
+            <p>Every request needs an API key. Just add <code>?key=YOUR_API_KEY</code> at the end of the URL — nothing else changes. CORS is enabled, so it works from servers, bots and browsers.</p>
           </Section>
 
           <Section id="endpoint" title="Endpoint">
-            <Code label="POST">{API_URL}</Code>
+            <Code label="POST">{KEY_URL}</Code>
+            <p>Replace <code>YOUR_API_KEY</code> with the key you received. The key can also be sent as header <code>x-api-key</code>, <code>Authorization: Bearer ...</code>, or a <code>"key"</code> field in the body.</p>
             <p>Header: <code>Content-Type: application/json</code></p>
           </Section>
 
           <Section id="request" title="Request body">
             <Code label="json">{`{
-  "message": "আপনার প্রশ্ন...",      // required · 1–8000 chars
-  "history": [                       // optional · max 40 items
+  "message": "আপনার প্রশ্ন...",      // required · long questions allowed
+  "history": [                       // optional
     { "role": "user", "content": "..." },
     { "role": "assistant", "content": "..." }
   ]
@@ -79,18 +80,18 @@ function DocsPage() {
           </Section>
 
           <Section id="errors" title="Errors">
-            <Code label="json">{`400  { "success": false, "error": "Invalid request body" }
-405  { "success": false, "error": "Use POST ..." }
-413  { "success": false, "error": "Request too large" }
-429  { "success": false, "error": "Too many requests. Please wait a minute." }
+            <Code label="json">{`400  { "success": false, "error": "message is required" }
+401  { "success": false, "error": "API key missing / Invalid API key" }
+403  { "success": false, "error": "API key expired" }
+429  { "success": false, "error": "API key request limit reached" }
 503  { "success": false, "error": "Service temporarily unavailable. Please try again." }`}</Code>
             <p>Always check <code>success</code> before reading <code>reply</code>.</p>
           </Section>
 
           <Section id="limits" title="Limits">
             <ul className="list-inside list-disc space-y-1">
-              <li>20 requests per minute per IP address.</li>
-              <li><code>message</code> max 8000 characters; <code>history</code> max 40 messages.</li>
+              <li>Each key may have an expiry date and a request limit set by the admin (or be unlimited).</li>
+              <li>Large questions are supported.</li>
               <li>Set your timeout to at least 60 seconds.</li>
               <li>Messages are not stored on our servers.</li>
             </ul>
