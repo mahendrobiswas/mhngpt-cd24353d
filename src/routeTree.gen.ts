@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as DocumentRouteImport } from './routes/document'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiPublicAiChatRouteImport } from './routes/api/public/ai-chat'
 
 const DocumentRoute = DocumentRouteImport.update({
   id: '/document',
   path: '/document',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -31,30 +37,34 @@ const ApiPublicAiChatRoute = ApiPublicAiChatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/document': typeof DocumentRoute
   '/api/public/ai-chat': typeof ApiPublicAiChatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/document': typeof DocumentRoute
   '/api/public/ai-chat': typeof ApiPublicAiChatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/document': typeof DocumentRoute
   '/api/public/ai-chat': typeof ApiPublicAiChatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/document' | '/api/public/ai-chat'
+  fullPaths: '/' | '/admin' | '/document' | '/api/public/ai-chat'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/document' | '/api/public/ai-chat'
-  id: '__root__' | '/' | '/document' | '/api/public/ai-chat'
+  to: '/' | '/admin' | '/document' | '/api/public/ai-chat'
+  id: '__root__' | '/' | '/admin' | '/document' | '/api/public/ai-chat'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   DocumentRoute: typeof DocumentRoute
   ApiPublicAiChatRoute: typeof ApiPublicAiChatRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/document'
       fullPath: '/document'
       preLoaderRoute: typeof DocumentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   DocumentRoute: DocumentRoute,
   ApiPublicAiChatRoute: ApiPublicAiChatRoute,
 }

@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      api_keys: {
+        Row: {
+          active: boolean
+          created_at: string
+          expires_at: string | null
+          id: string
+          key: string
+          label: string
+          last_used_at: string | null
+          request_limit: number | null
+          used_count: number
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          key: string
+          label?: string
+          last_used_at?: string | null
+          request_limit?: number | null
+          used_count?: number
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          key?: string
+          label?: string
+          last_used_at?: string | null
+          request_limit?: number | null
+          used_count?: number
+        }
+        Relationships: []
+      }
       chats: {
         Row: {
           created_at: string

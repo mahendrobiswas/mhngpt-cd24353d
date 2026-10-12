@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { API_URL, Code, SAMPLES, SiteFooter, SiteHeader } from "@/components/ApiDocs";
+import { KEY_URL, Code, SAMPLES, SiteFooter, SiteHeader } from "@/components/ApiDocs";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -17,10 +17,10 @@ export const Route = createFileRoute("/")({
 });
 
 const features = [
-  ["⚡ Simple", "One endpoint, one JSON field. No signup, no key."],
+  ["⚡ Simple", "One endpoint, one JSON field, one key in the URL."],
   ["🌐 Multilingual", "Bengali, English and many more languages."],
   ["🧠 Context aware", "Send chat history for natural conversations."],
-  ["🔒 Secure", "Rate limited, no data stored, CORS enabled."],
+  ["🔒 Secure", "Private API keys with expiry & limits."],
 ];
 
 function Home() {
@@ -54,7 +54,7 @@ function Home() {
         <section id="quickstart" className="scroll-mt-24 py-16">
           <h2 className="text-3xl font-semibold text-foreground">Quick start</h2>
           <p className="mt-2 text-sm text-muted-foreground">Endpoint:</p>
-          <Code label="POST">{API_URL}</Code>
+          <Code label="POST">{KEY_URL}</Code>
           <div className="mt-8 grid gap-6 md:grid-cols-2">
             <div>
               <h3 className="font-semibold text-foreground">Request</h3>
@@ -70,7 +70,7 @@ function Home() {
 
           <h3 className="mt-10 text-xl font-semibold text-foreground">Set it up in 3 steps</h3>
           <ol className="mt-3 list-inside list-decimal space-y-2 text-sm text-muted-foreground">
-            <li>Copy the endpoint URL above.</li>
+            <li>Copy the endpoint URL above and replace <code>YOUR_API_KEY</code> with your key.</li>
             <li>From your bot or website, send a POST request with <code>{`{"message": "..."}`}</code>.</li>
             <li>Show the <code>reply</code> field to your user. Done!</li>
           </ol>

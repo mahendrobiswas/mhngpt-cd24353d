@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
 export const API_URL = "https://mhngpt.xyz/api/public/ai-chat";
+export const KEY_URL = `${API_URL}?key=YOUR_API_KEY`;
 
 export function Code({ children, label }: { children: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -62,10 +63,10 @@ export function SiteFooter() {
 }
 
 export const SAMPLES = {
-  curl: `curl -X POST ${API_URL} \\
+  curl: `curl -X POST ${KEY_URL} \\
   -H "Content-Type: application/json" \\
   -d '{"message": "হ্যালো, কেমন আছো?"}'`,
-  js: `const res = await fetch("${API_URL}", {
+  js: `const res = await fetch("${KEY_URL}", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ message: "Hello!" }),
@@ -74,11 +75,11 @@ const data = await res.json();
 console.log(data.reply);`,
   python: `import requests
 
-r = requests.post("${API_URL}",
+r = requests.post("${KEY_URL}",
     json={"message": "Hello!"}, timeout=60)
 print(r.json()["reply"])`,
   php: `<?php
-$ch = curl_init("${API_URL}");
+$ch = curl_init("${KEY_URL}");
 curl_setopt_array($ch, [
   CURLOPT_POST => true,
   CURLOPT_RETURNTRANSFER => true,
@@ -91,7 +92,7 @@ import requests
 from telegram import Update
 from telegram.ext import Application, MessageHandler, ContextTypes, filters
 
-API = "${API_URL}"
+API = "${KEY_URL}"
 history = {}
 
 async def reply(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -113,7 +114,7 @@ app.run_polling()`,
 <script>
 async function ask() {
   const q = document.getElementById("q").value;
-  const r = await fetch("${API_URL}", {
+  const r = await fetch("${KEY_URL}", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message: q }),
