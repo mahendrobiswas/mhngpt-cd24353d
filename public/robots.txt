@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 
-Sitemap: https://mhngpt.lovable.app/sitemap.xml
+Sitemap: https://mhngpt.xyz/sitemap.xml

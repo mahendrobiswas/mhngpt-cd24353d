@@ -1,125 +1,83 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { API_URL, Code, SAMPLES, SiteFooter, SiteHeader } from "@/components/ApiDocs";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MHN AI API — Documentation" },
-      {
-        name: "description",
-        content:
-          "MHN AI API documentation — an AI assistant API for Telegram bots and external apps. POST /api/public/ai-chat with a message.",
-      },
-      { property: "og:title", content: "MHN AI API — Documentation" },
-      {
-        property: "og:description",
-        content:
-          "AI assistant API for Telegram bots and external apps — POST /api/public/ai-chat.",
-      },
+      { title: "MHN AI API — Free AI Assistant API for Bots & Websites" },
+      { name: "description", content: "Add an AI assistant to any Telegram bot or website with one simple POST request. Multilingual, fast and free to use." },
+      { property: "og:title", content: "MHN AI API — Free AI Assistant API" },
+      { property: "og:description", content: "One POST request to add a multilingual AI assistant to your bot or website." },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://mhngpt.lovable.app/" },
+      { property: "og:url", content: "https://mhngpt.xyz/" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: ApiDocs,
+  component: Home,
 });
 
-const EndpointBlock = () => (
-  <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
-{`POST /api/public/ai-chat
-Content-Type: application/json`}
-  </pre>
-);
+const features = [
+  ["⚡ Simple", "One endpoint, one JSON field. No signup, no key."],
+  ["🌐 Multilingual", "Bengali, English and many more languages."],
+  ["🧠 Context aware", "Send chat history for natural conversations."],
+  ["🔒 Secure", "Rate limited, no data stored, CORS enabled."],
+];
 
-const BodyBlock = () => (
-  <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
-{`{
-  "message": "আপনার প্রশ্ন...",              // required, 1-8000 chars
-  "history": [                              // optional, max 40 messages
-    { "role": "user", "content": "..." },
-    { "role": "assistant", "content": "..." }
-  ]
-}`}
-  </pre>
-);
-
-const ResponseBlock = () => (
-  <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
-{`{ "success": true, "reply": "AI এর উত্তর..." }`}
-  </pre>
-);
-
-const ErrorsBlock = () => (
-  <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
-{`400  { "success": false, "error": "Invalid request body" }
-502  { "success": false, "error": "<upstream error>" }`}
-  </pre>
-);
-
-const CurlBlock = () => (
-  <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
-{`curl -X POST https://mhngpt.xyz/api/public/ai-chat \\
-  -H "Content-Type: application/json" \\
-  -d '{"message": "হ্যালো, কেমন আছো?"}'`}
-  </pre>
-);
-
-function ApiDocs() {
+function Home() {
   return (
-    <div className="min-h-screen bg-background px-4 py-12">
-      <div className="mx-auto w-full max-w-3xl rounded-2xl border border-border bg-card p-8">
-        <h1 className="text-3xl font-bold text-foreground">MHN AI API</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          An AI assistant API by MAHENDRO — built for Telegram bots and external apps.
-          Multilingual (Bengali, English...), with date/time awareness and web search.
-        </p>
+    <div className="h-screen overflow-y-auto bg-background bg-aurora">
+      <SiteHeader />
+      <main className="mx-auto max-w-6xl px-5">
+        <section className="py-20 text-center">
+          <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">v1 · Live</span>
+          <h1 className="mt-6 text-4xl font-bold tracking-tight text-foreground md:text-6xl">
+            Add an <span className="text-neon-gradient">AI assistant</span> to anything
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-muted-foreground">
+            MHN AI API lets you connect a smart, multilingual AI to your Telegram bot, website or app with a single request.
+          </p>
+          <div className="mt-8 flex justify-center gap-3">
+            <Link to="/document" className="rounded-xl bg-neon-gradient px-5 py-3 text-sm font-semibold text-primary-foreground">Read the docs</Link>
+            <a href="#quickstart" className="rounded-xl border border-border px-5 py-3 text-sm text-foreground hover:bg-secondary">Quick start</a>
+          </div>
+        </section>
 
-        <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Base URLs
-        </h2>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-4 text-sm text-foreground">
-{`https://mhngpt.xyz/api/public/ai-chat
-https://mhngpt.lovable.app/api/public/ai-chat`}
-        </pre>
+        <section className="grid gap-4 md:grid-cols-4">
+          {features.map(([t, d]) => (
+            <div key={t} className="rounded-2xl border border-border bg-card p-5">
+              <h2 className="font-semibold text-foreground">{t}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">{d}</p>
+            </div>
+          ))}
+        </section>
 
-        <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Authentication
-        </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          No authentication required — just POST your message.
-        </p>
+        <section id="quickstart" className="scroll-mt-24 py-16">
+          <h2 className="text-3xl font-semibold text-foreground">Quick start</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Endpoint:</p>
+          <Code label="POST">{API_URL}</Code>
+          <div className="mt-8 grid gap-6 md:grid-cols-2">
+            <div>
+              <h3 className="font-semibold text-foreground">Request</h3>
+              <Code label="json">{`{ "message": "আপনার প্রশ্ন..." }`}</Code>
+            </div>
+            <div>
+              <h3 className="font-semibold text-foreground">Response</h3>
+              <Code label="json">{`{ "success": true, "reply": "AI এর উত্তর..." }`}</Code>
+            </div>
+          </div>
+          <h3 className="mt-8 font-semibold text-foreground">Try it with curl</h3>
+          <Code label="bash">{SAMPLES.curl}</Code>
 
-        <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Request
-        </h2>
-        <EndpointBlock />
-        <p className="mt-3 text-sm font-semibold text-foreground">Body</p>
-        <BodyBlock />
-
-        <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Response (200 OK)
-        </h2>
-        <ResponseBlock />
-
-        <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Errors
-        </h2>
-        <ErrorsBlock />
-
-        <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Example (curl)
-        </h2>
-        <CurlBlock />
-
-        <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Limits & notes
-        </h2>
-        <ul className="mt-2 list-inside list-disc text-sm text-muted-foreground">
-          <li><code>message</code>: max 8000 characters.</li>
-          <li><code>history</code>: max 40 messages, each max 8000 characters.</li>
-          <li>Set bot timeouts to ≥ 60 seconds — AI answers can take a few seconds.</li>
-          <li>CORS is enabled — works directly from browsers and web apps.</li>
-        </ul>
-      </div>
+          <h3 className="mt-10 text-xl font-semibold text-foreground">Set it up in 3 steps</h3>
+          <ol className="mt-3 list-inside list-decimal space-y-2 text-sm text-muted-foreground">
+            <li>Copy the endpoint URL above.</li>
+            <li>From your bot or website, send a POST request with <code>{`{"message": "..."}`}</code>.</li>
+            <li>Show the <code>reply</code> field to your user. Done!</li>
+          </ol>
+          <Link to="/document" className="mt-6 inline-block text-sm text-primary">Full documentation with Telegram, Python, JS & PHP examples →</Link>
+        </section>
+      </main>
+      <SiteFooter />
     </div>
   );
 }
