@@ -1,0 +1,2 @@
+- [x] Confirm the current site uses Lovable Cloud and has 18 public data tables; direct replacement with external account keys is not available here.
+- [ ] Complete the full migration only after a supported destination project/connection is available; preserve the current database until then.
