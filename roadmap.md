@@ -1,2 +1,2 @@
-- [x] Confirm the current site uses Lovable Cloud and has 18 public data tables; direct replacement with external account keys is not available here.
-- [ ] Complete the full migration only after a supported destination project/connection is available; preserve the current database until then.
+- [x] Connect user's own database account (secrets saved, code switched with safe fallback)
+- [ ] User runs the one-time table SQL in their new database, then copy the 3 existing API keys over

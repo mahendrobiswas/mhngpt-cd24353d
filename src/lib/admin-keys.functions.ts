@@ -15,8 +15,8 @@ async function checkPassword(pw: string) {
 }
 
 async function admin() {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin;
+  const { getDb } = await import("./db.server");
+  return getDb();
 }
 
 const Pw = z.object({ password: z.string().min(1).max(200) });

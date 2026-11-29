@@ -62,7 +62,8 @@ export const Route = createFileRoute("/api/public/ai-chat")({
         ).trim();
         if (!key) return fail(401, "API key missing. Add ?key=YOUR_API_KEY to the URL.");
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { getDb } = await import("@/lib/db.server");
+        const supabaseAdmin = await getDb();
         const { data: k } = await supabaseAdmin.from("api_keys").select("*").eq("key", key).maybeSingle();
         if (!k || !k.active) return fail(401, "Invalid API key");
         if (k.expires_at && new Date(k.expires_at).getTime() < Date.now()) return fail(403, "API key expired");
